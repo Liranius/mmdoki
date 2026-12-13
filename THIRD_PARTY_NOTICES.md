@@ -2,7 +2,7 @@
 
 ## 应用及构建产物
 
-Vue 3.5.43 和 babylon-mmd 1.3.0 使用 MIT 许可，@babylonjs/core 9.18.0 使用 Apache-2.0。运行 `pnpm build` 时 Vite 生成 `dist/licenses.md`，包含打包依赖的声明及许可文本。Service Worker 由 vite-plugin-pwa 2.0.0 和 Workbox 7.4.1 生成，另附 [Workbox 许可](public/workbox-license.txt)。
+Vue 3.5.43 和 babylon-mmd 1.3.0 使用 MIT 许可，@babylonjs/core 9.18.0 使用 Apache-2.0，@zip.js/zip.js 2.25.1 使用 BSD-3-Clause。运行 `pnpm build` 时 Vite 生成 `dist/licenses.md`，包含打包依赖的声明及许可文本。Service Worker 由 vite-plugin-pwa 2.0.0 和 Workbox 7.4.1 生成，另附 [Workbox 许可](public/workbox-license.txt)。
 
 初始几何体由代码生成。项目采用 [MMDoki 横版 Logo](public/mmdoki-wordmark.svg) 和[紫蓝版应用图标](public/mmdoki-icon-violet.svg)，PNG 图标由应用图标原稿导出。当前没有移植 babylon-mmd-viewer 或 MikuMikuAR 代码，后续移植按[上游复用方案](docs/upstream-reuse.md)补充来源、修改记录和许可。
 

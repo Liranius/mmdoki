@@ -1,9 +1,26 @@
-export function filePath(file: File) {
-  return file.webkitRelativePath || file.name;
+// ZIP entries expose the same lazy read operation as a local File. Each archive
+// has its own file list and root, even when nested packages use identical names.
+export type ModelFile =
+  | File
+  | {
+      name: string;
+      relativePath: string;
+      type: string;
+      arrayBuffer(): Promise<ArrayBuffer>;
+    };
+
+export class ArchiveError extends Error {}
+
+export function filePath(file: ModelFile) {
+  return 'relativePath' in file ? file.relativePath : file.webkitRelativePath || file.name;
 }
 
-export function pmxFiles(files: readonly File[]) {
-  return files.filter((file) => /\.pmx$/i.test(file.name));
+export function isZip(file: ModelFile) {
+  return /\.zip$/i.test(file.name);
+}
+
+export function modelChoices(files: readonly ModelFile[]) {
+  return files.filter((file) => /\.pmx$/i.test(file.name) || isZip(file));
 }
 
 function key(path: string) {
@@ -11,12 +28,12 @@ function key(path: string) {
 }
 
 // Folder selection preserves the tree. A multiple-file picker only supplies names.
-export function textureResolver(model: File, files: readonly File[]) {
+export function textureResolver(model: ModelFile, files: readonly ModelFile[]) {
   const directory = filePath(model).split('/').slice(0, -1);
-  const index = new Map<string, File | null>();
-  const byName = new Map<string, File | null>();
+  const index = new Map<string, ModelFile | null>();
+  const byName = new Map<string, ModelFile | null>();
   for (const file of files) {
-    if (file === model) continue;
+    if (file === model || isZip(file) || /\.pmx$/i.test(file.name)) continue;
     const path = key(filePath(file));
     index.set(path, index.has(path) ? null : file);
     const name = key(file.name);

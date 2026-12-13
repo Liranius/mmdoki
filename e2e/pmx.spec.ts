@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { expect, type Page } from '@playwright/test';
 
+import { makeZip } from '../tests/zipFixture';
 import { test } from './browser';
 import { makePmx } from './pmxFixture';
 
@@ -153,4 +154,103 @@ test('the compact landscape toolbar stays clear of the wordmark and opens the pi
   await expect(page.getByRole('alert')).toContainText('未找到 PMX');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: '导入' })).toBeFocused();
+});
+
+test('offline ZIP picker opens a nested model with its own relative textures', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 320, height: 650 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'showOpenFilePicker', { value: undefined });
+  });
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  await page.reload();
+  const green = await greenTexture(page);
+  const inner = await makeZip({
+    '日本語/模型/パネル.PMX': makePmx('..\\tex\\色.png', false),
+    '日本語/tex/色.png': green,
+    '附件.pmx': makePmx('missing.png'),
+  });
+  const outer = await makeZip({
+    '多个目录/内层.ZIP': inner,
+    '日本語/tex/色.png': Buffer.from('different package'),
+    '根目录.pmx': makePmx('missing.png'),
+  });
+  await page.getByRole('button', { name: '网格' }).click();
+  await page.getByRole('button', { name: '导入' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: '选择 ZIP' }).click();
+  await (await chooser).setFiles({ name: '合集.zip', mimeType: 'application/zip', buffer: outer });
+  const child = page.getByRole('button', { name: '合集.zip/多个目录/内层.ZIP' });
+  await child.click();
+  const pmx = page.getByRole('button', { name: '内层.ZIP/日本語/模型/パネル.PMX' });
+  await expect(pmx).toBeVisible();
+  await page.getByRole('button', { name: '返回上一级' }).click();
+  await expect(pmx).toHaveCount(0);
+  await child.click();
+  await pmx.click();
+  await expect(page.getByTitle('パネル.PMX')).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('模型无刚体');
+  await expect.poll(async () => (await samplePanels(page)).left[3]).toBe(128);
+});
+
+test('ZIP errors preserve the scene, then a single valid PMX opens automatically', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const zip = page.getByLabel('ZIP 模型包');
+  const mimeType = 'application/zip';
+  const name = 'test.zip';
+  await page.getByRole('button', { name: '导入' }).click();
+  await zip.setInputFiles({
+    name,
+    mimeType,
+    buffer: await makeZip({ '模型/主.pmx': makePmx('', false) }),
+  });
+  await expect(page.getByTitle('主.pmx')).toBeVisible();
+  await page.getByRole('button', { name: '模型' }).click();
+  await zip.setInputFiles({ name, mimeType, buffer: Buffer.from('broken') });
+  await expect(page.getByRole('alert')).toContainText('当前模型已保留');
+  await zip.setInputFiles({
+    name,
+    mimeType,
+    buffer: await makeZip({ 'readme.txt': Buffer.from('empty') }),
+  });
+  await expect(page.getByRole('alert')).toContainText('未找到 PMX');
+  await expect(page.getByTitle('主.pmx')).toBeVisible();
+  await zip.setInputFiles({
+    name,
+    mimeType,
+    buffer: await makeZip({ 'new.pmx': makePmx('missing.png', false) }),
+  });
+  await expect(page.getByTitle('new.pmx')).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('1 张贴图未加载');
+});
+
+test('a legacy ZIP can be relabeled before model selection', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '导入' }).click();
+  const buffer = await makeZip(
+    { 'legacy.pmx': makePmx('', false) },
+    {
+      useUnicodeFileNames: false,
+      encodeText: (_, type) =>
+        type === 'filename' ? Buffer.from('83828366838b2e706d78', 'hex') : undefined,
+    },
+  );
+  await page
+    .getByLabel('ZIP 模型包')
+    .setInputFiles({ name: 'jp.zip', mimeType: 'application/zip', buffer });
+  const encoding = page.getByLabel('文件名编码');
+  const model = page.getByRole('button', { name: 'jp.zip/モデル.pmx' });
+  await encoding.selectOption('gb18030');
+  await expect(model).toHaveCount(0);
+  await encoding.selectOption('shift_jis');
+  await model.click();
+  await expect(page.getByTitle('モデル.pmx')).toBeVisible();
 });

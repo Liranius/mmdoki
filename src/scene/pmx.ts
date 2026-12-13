@@ -13,6 +13,7 @@ import { MmdWasmRuntime } from 'babylon-mmd/esm/Runtime/Optimized/mmdWasmRuntime
 import { MmdWasmPhysics } from 'babylon-mmd/esm/Runtime/Optimized/Physics/mmdWasmPhysics';
 import wasmUrl from 'babylon-mmd/esm/Runtime/Optimized/wasm/spr/index_bg.wasm?url';
 
+import type { ModelFile } from './localFiles';
 import { localMaterials } from './localMaterials';
 
 export interface ModelInfo {
@@ -56,7 +57,7 @@ function meshBounds(meshes: readonly Mesh[]) {
   return { center: Vector3.Center(min, max), size };
 }
 
-export async function loadPmx(scene: Scene, file: File, files: readonly File[]) {
+export async function loadPmx(scene: Scene, file: ModelFile, files: readonly ModelFile[]) {
   RegisterDxBmpTextureLoader();
   const { materialBuilder, missing } = localMaterials(file, files);
   const result = await ImportMeshAsync(new Uint8Array(await file.arrayBuffer()), scene, {

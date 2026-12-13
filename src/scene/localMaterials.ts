@@ -4,9 +4,9 @@ import { MmdStandardMaterialBuilder } from 'babylon-mmd/esm/Loader/mmdStandardMa
 import { PmxObject } from 'babylon-mmd/esm/Loader/Parser/pmxObject';
 import type { IArrayBufferFile } from 'babylon-mmd/esm/Loader/referenceFileResolver';
 
-import { textureResolver } from './localFiles';
+import { type ModelFile, textureResolver } from './localFiles';
 
-export function localMaterials(model: File, files: readonly File[]) {
+export function localMaterials(model: ModelFile, files: readonly ModelFile[]) {
   const resolve = textureResolver(model, files);
   const missing = new Set<string>();
   const builder = new MmdStandardMaterialBuilder();
@@ -27,6 +27,7 @@ export function localMaterials(model: File, files: readonly File[]) {
       // The engine can fall back to fetching unresolved paths. Only hand it local
       // buffer keys, with a disabled image index for every unavailable texture.
       const buffers: IArrayBufferFile[] = [];
+      const loaded = new Map<ModelFile, string>();
       const keys: string[] = [];
       const local = textures.map((texture) => ({ ...texture, imagePathIndex: -1 }));
       for (const i of used) {
@@ -34,13 +35,18 @@ export function localMaterials(model: File, files: readonly File[]) {
         if (!path) continue;
         const file = resolve(path);
         if (!file) continue;
-        const extension = /\.[a-z0-9]+$/i.exec(file.name)?.[0] ?? '';
-        const relativePath = 'texture-' + i + extension.toLowerCase();
         try {
-          buffers.push({ relativePath, mimeType: file.type, data: await file.arrayBuffer() });
+          let relativePath = loaded.get(file);
+          if (!relativePath) {
+            const extension = /\.[a-z0-9]+$/i.exec(file.name)?.[0] ?? '';
+            relativePath = 'texture-' + i + extension.toLowerCase();
+            buffers.push({ relativePath, mimeType: file.type, data: await file.arrayBuffer() });
+            loaded.set(file, relativePath);
+          }
           keys[i] = relativePath;
           local[i]!.imagePathIndex = i;
-        } catch {
+        } catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError') throw error;
           missing.add(path);
         }
       }

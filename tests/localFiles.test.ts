@@ -1,15 +1,25 @@
 import { expect, test } from 'vitest';
 
-import { filePath, pmxFiles, textureResolver } from '../src/scene/localFiles';
+import { filePath, modelChoices, textureResolver } from '../src/scene/localFiles';
 
 function entry(path: string) {
   const file = new File([], path.split('/').at(-1)!);
   return Object.defineProperty(file, 'webkitRelativePath', { value: path });
 }
 
-test('the picker lists only PMX candidates and preserves their directory names', () => {
-  const files = ['包/部件.pmx', '包/角色/主.PMX', '包/tex/a.png', '包/主.pmx.txt'].map(entry);
-  expect(pmxFiles(files).map(filePath)).toEqual(['包/部件.pmx', '包/角色/主.PMX']);
+test('the picker lists PMX and ZIP candidates and preserves their directory names', () => {
+  const files = [
+    '包/部件.pmx',
+    '包/角色/主.PMX',
+    '包/tex/a.png',
+    '包/主.pmx.txt',
+    '包/内层.ZiP',
+  ].map(entry);
+  expect(modelChoices(files).map(filePath)).toEqual([
+    '包/部件.pmx',
+    '包/角色/主.PMX',
+    '包/内层.ZiP',
+  ]);
 });
 
 test('texture references are relative to the chosen PMX, including sibling folders', () => {

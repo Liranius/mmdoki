@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   build: { license: { fileName: 'licenses.md' } },
   // Discover the lazy runtime up front so the first file selection doesn't trigger a dev reload.
-  optimizeDeps: { entries: ['index.html', 'src/scene/pmx.ts'] },
+  optimizeDeps: { entries: ['index.html', 'src/scene/pmx.ts', 'src/scene/zip.ts'] },
   plugins: [
     vue(),
     VitePWA({

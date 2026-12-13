@@ -192,6 +192,7 @@ dialog {
 }
 
 .dialog-header,
+.encoding,
 .pickers {
   display: flex;
   align-items: center;
@@ -203,13 +204,71 @@ dialog {
   margin-right: -10px;
 }
 
+h2 {
+  font-size: 20px;
+}
+
+.model-dialog {
+  --muted: #696382;
+
+  color: #21173f;
+  background: #fff;
+  font:
+    450 15px/1.55 ui-rounded,
+    'PingFang SC',
+    'Microsoft YaHei',
+    system-ui,
+    sans-serif;
+  padding: 18px 22px 24px;
+  border-radius: 28px;
+  box-sizing: border-box;
+  width: min(calc(100vw - 32px), 404px);
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+.model-dialog h2 {
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.model-dialog button,
+.encoding {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.encoding {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.encoding select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #e7e2f3;
+  border-radius: 16px;
+  background: #fff;
+  font: inherit;
+  color: inherit;
+}
+
+.model-dialog .zip-action {
+  width: 100%;
+  margin-top: 18px;
+  border-radius: 999px;
+  background: linear-gradient(123deg, #7643da, #435bd3);
+  color: #fff;
+  gap: 8px;
+}
+
 .pickers {
-  margin-top: 20px;
+  margin-top: 10px;
 }
 
 .pickers button,
 .choices button {
-  background-color: #f1edff;
+  background-color: #f2effc;
+  border-radius: 999px;
   width: 100%;
   padding: 6px;
   margin: 0;
@@ -218,10 +277,17 @@ dialog {
 
 .choices,
 details ul {
-  max-height: 24dvh;
   overflow: auto;
   padding: 4px;
   margin: 6px 0;
+}
+
+details ul {
+  max-height: 24dvh;
+}
+
+.choices {
+  max-height: 46dvh;
 }
 
 .choices button {
@@ -229,12 +295,40 @@ details ul {
   text-align: left;
   justify-content: flex-start;
   padding: 10px 12px;
+  gap: 10px;
+  border-radius: 16px;
+}
+
+.choices .kind {
+  color: #6140ce;
+  font-size: 12px;
+  flex: none;
+}
+
+.choices small {
+  display: block;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted);
+}
+
+.model-dialog .back {
+  margin: 0 0 0 auto;
+  color: #6140ce;
+}
+
+@media (hover: hover) {
+  .choices button:hover,
+  .pickers button:hover {
+    background-color: #eee9ff;
+    box-shadow: inset 0 0 0 1px #6140ce;
+  }
 }
 
 details,
 dialog [role='alert'] {
   margin-top: 12px;
-  color: #933e22;
+  color: #b82338;
   font-size: 14px;
 }
 
@@ -254,10 +348,6 @@ dialog .privacy {
 
 dialog::backdrop {
   background: #13023b52;
-}
-
-h2 {
-  font-size: 20px;
 }
 
 dialog p {
@@ -304,6 +394,23 @@ dialog p {
 }
 
 @media (height <= 380px) and (orientation: landscape) {
+  .model-dialog {
+    padding-block: 8px 12px;
+  }
+
+  .model-dialog p {
+    margin-top: 4px;
+  }
+
+  .choice-hint {
+    display: none;
+  }
+
+  .choices {
+    max-height: none;
+    overflow: visible;
+  }
+
   h1 img {
     width: 114px;
   }

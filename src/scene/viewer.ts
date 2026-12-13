@@ -8,6 +8,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { RegisterPmxLoader } from 'babylon-mmd/esm/Loader/pmxLoader.pure';
 
 import { createGem, createGrid } from './geometry';
+import type { ModelFile } from './localFiles';
 import type { loadPmx } from './pmx';
 
 function createStage(engine: Engine) {
@@ -110,7 +111,7 @@ export function mountViewer(canvas: HTMLCanvasElement) {
 
     return {
       reset,
-      async importModel(file: File, files: readonly File[]) {
+      async importModel(file: ModelFile, files: readonly ModelFile[]) {
         const request = ++generation;
         const { loadPmx } = await import('./pmx');
         if (request !== generation) return;
