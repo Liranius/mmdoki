@@ -17,7 +17,7 @@ pnpm dev
 
 ## 开发与检查
 
-首次参与开发时运行 `pnpm hooks:install` 和 `pnpm exec playwright install chromium`。本地 Git 钩子会修复并重新暂存符合规则的文件，提交消息遵循 Conventional Commits。
+首次参与开发时运行 `pnpm hooks:install` 和 `pnpm exec playwright install chromium`。本地 Git 钩子会修复并重新暂存符合规则的文件。PR 中的每条提交消息（含合并提交）均遵循 Conventional Commits，详见[提交与合并](docs/engineering.md#提交与合并)。
 
 | 命令             | 用途                                                                       |
 | ---------------- | -------------------------------------------------------------------------- |

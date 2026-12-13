@@ -1,9 +1,28 @@
-import { expect, test, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
+
+// Collect errors across navigation and offline reloads. Only the WebGL test
+// consumes its one expected console error. Uncaught exceptions always fail.
+const test = base.extend<{ consoleErrors: string[] }>({
+  consoleErrors: [
+    async ({ page }, use) => {
+      const exceptions: Error[] = [];
+      const errors: string[] = [];
+      page.on('pageerror', (error) => exceptions.push(error));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await use(errors);
+      expect(exceptions, 'Uncaught browser exceptions').toEqual([]);
+      expect(errors, 'Unexpected console errors').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
 
 // Sample one frame after Babylon renders, before WebGL clears its drawing buffer.
-function renderedPixels(page: Page) {
+function renderedPixels(page: Page, minAlpha = 200) {
   return page.locator('canvas').evaluate(
-    (canvas: HTMLCanvasElement) =>
+    (canvas: HTMLCanvasElement, threshold) =>
       new Promise<number>((resolve) => {
         requestAnimationFrame(() => {
           const sample = document.createElement('canvas');
@@ -13,11 +32,12 @@ function renderedPixels(page: Page) {
           const data = context.getImageData(0, 0, 96, 96).data;
           let count = 0;
           for (let i = 3; i < data.length; i += 4) {
-            if (data[i]! > 200) count++;
+            if (data[i]! > threshold) count++;
           }
           resolve(count);
         });
       }),
+    minAlpha,
   );
 }
 
@@ -30,8 +50,18 @@ test('mobile viewport renders a solid object and toggles the scene controls', as
   await grid.click();
   await expect(grid).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(() => renderedPixels(page)).toBeGreaterThan(500);
-  await page.getByRole('button', { name: '线框' }).click();
-  await expect.poll(() => renderedPixels(page)).toBeLessThan(500);
+  const wireframe = page.getByRole('button', { name: '线框' });
+  await wireframe.click();
+  await expect(wireframe).toHaveAttribute('aria-pressed', 'true');
+  await expect(async () => {
+    // Count thin antialiased edges, but reject both a blank frame and a solid object.
+    const pixels = await renderedPixels(page, 10);
+    expect(pixels).toBeGreaterThan(50);
+    expect(pixels).toBeLessThan(500);
+  }).toPass({ timeout: 5000 });
+  await wireframe.click();
+  await expect(wireframe).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => renderedPixels(page)).toBeGreaterThan(500);
   await spin.click();
   await expect(spin).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '复位' }).click();
@@ -40,6 +70,35 @@ test('mobile viewport renders a solid object and toggles the scene controls', as
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: '关闭' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('desktop keyboard opens help and returns focus to its trigger', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await expect(page.getByRole('group', { name: '视图控制' })).toBeVisible();
+  const help = page.getByRole('button', { name: '操作说明' });
+  const dialog = page.getByRole('dialog', { name: '操作说明' });
+  const close = dialog.getByRole('button', { name: '关闭' });
+  await page.keyboard.press('Tab');
+  await expect(help).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(help).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(help).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('三维预览')).toBeFocused();
+  await page.keyboard.press('Tab');
+  const spin = page.getByRole('button', { name: '自转' });
+  await expect(spin).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(spin).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('the production app shell reopens offline after service worker activation', async ({
@@ -86,12 +145,39 @@ test('the production app shell reopens offline after service worker activation',
   await expect.poll(() => renderedPixels(page)).toBeGreaterThan(300);
 });
 
-test('WebGL failure offers a retry without showing inactive controls', async ({ page }) => {
+test('WebGL failure hides controls and retry restores a working scene', async ({
+  page,
+  consoleErrors,
+}) => {
   await page.addInitScript(() => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { value: () => null });
+    const prototype = HTMLCanvasElement.prototype;
+    const original = Object.getOwnPropertyDescriptor(prototype, 'getContext')!;
+    const getContext = original.value as typeof prototype.getContext;
+    Object.defineProperty(prototype, 'getContext', {
+      value(this: HTMLCanvasElement, type: string, options?: unknown) {
+        return type.includes('webgl') ? null : getContext.call(this, type, options);
+      },
+    });
+    window.addEventListener(
+      'restore-webgl',
+      () => {
+        Object.defineProperty(prototype, 'getContext', original);
+      },
+      { once: true },
+    );
   });
   await page.goto('/');
-  await expect(page.getByRole('alert')).toContainText('WebGL');
-  await expect(page.getByRole('button', { name: '重新加载' })).toBeVisible();
-  await expect(page.getByRole('group', { name: '视图控制' })).toHaveCount(0);
+  const alert = page.getByRole('alert');
+  const controls = page.getByRole('group', { name: '视图控制' });
+  await expect(alert).toContainText('WebGL');
+  await expect(controls).toHaveCount(0);
+  expect(consoleErrors.shift()).toMatch(/^Error: WebGL not supported(?:\n|$)/);
+  await page.evaluate(() => window.dispatchEvent(new Event('restore-webgl')));
+  await alert.getByRole('button', { name: '重新加载' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(controls).toBeVisible();
+  await expect.poll(() => renderedPixels(page)).toBeGreaterThan(300);
+  const spin = controls.getByRole('button', { name: '自转' });
+  await spin.click();
+  await expect(spin).toHaveAttribute('aria-pressed', 'true');
 });

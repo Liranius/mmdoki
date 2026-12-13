@@ -33,7 +33,8 @@ export function createPreviewScene(engine: Engine) {
 }
 
 export function mountViewer(canvas: HTMLCanvasElement) {
-  const engine = new Engine(canvas, true, { alpha: true });
+  // Keep the canvas in document order, after the help button.
+  const engine = new Engine(canvas, true, { alpha: true, canvasTabIndex: 0 });
   try {
     engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 2));
     const { scene, camera, gem, grid, material } = createPreviewScene(engine);
