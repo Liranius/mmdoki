@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
+import { onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue';
 
+import ModelImport from './ModelImport.vue';
+import type { ModelInfo } from './scene/pmx';
 import type { mountViewer } from './scene/viewer';
 
 import './style.css';
@@ -11,14 +13,15 @@ const status = ref<'loading' | 'ready' | 'error'>('loading');
 const rotating = ref(false);
 const wireframe = ref(false);
 const grid = ref(true);
-let viewer: ReturnType<typeof mountViewer> | undefined;
+const viewer = shallowRef<ReturnType<typeof mountViewer>>();
+const model = shallowRef<ModelInfo>();
 
 async function start() {
   status.value = 'loading';
   try {
     const { mountViewer } = await import('./scene/viewer');
     if (!canvas.value) return;
-    viewer = mountViewer(canvas.value);
+    viewer.value = mountViewer(canvas.value);
     status.value = 'ready';
   } catch (error) {
     console.error(error);
@@ -26,14 +29,18 @@ async function start() {
   }
 }
 
-function reset() {
+function stopRotation() {
   rotating.value = false;
-  viewer?.setRotating(false);
-  viewer?.reset();
+  viewer.value?.setRotating(false);
+}
+
+function reset() {
+  stopRotation();
+  viewer.value?.reset();
 }
 
 onMounted(start);
-onUnmounted(() => viewer?.dispose());
+onUnmounted(() => viewer.value?.dispose());
 </script>
 
 <template>
@@ -42,7 +49,9 @@ onUnmounted(() => viewer?.dispose());
       <h1>
         <img src="/mmdoki-wordmark.svg" width="156" height="52" alt="MMDoki" />
       </h1>
-      <span class="scene-name">初始场景</span>
+      <span class="scene-name" :title="model?.name" aria-live="polite">{{
+        model?.name ?? '初始场景'
+      }}</span>
       <button class="help" aria-label="操作说明" @click="help?.showModal()">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="9.25" />
@@ -57,8 +66,14 @@ onUnmounted(() => viewer?.dispose());
       <p>场景加载失败，请检查浏览器是否支持 WebGL。</p>
       <button class="action" @click="start">重新加载</button>
     </div>
-    <footer v-else>
-      <p class="hint">拖动旋转视角<span>·</span>双指或滚轮缩放</p>
+    <footer v-else-if="viewer">
+      <p v-if="model" class="hint" role="status">
+        {{ model.rigidBodies ? '物理已开启 · ' + model.rigidBodies + ' 个刚体' : '模型无刚体' }}
+        <template v-if="model.missing.length"
+          ><span>·</span>{{ model.missing.length }} 张贴图未加载</template
+        >
+      </p>
+      <p v-else class="hint">拖动旋转视角<span>·</span>双指或滚轮缩放</p>
       <div class="tools" role="group" aria-label="视图控制">
         <button
           :aria-pressed="rotating"
@@ -106,14 +121,20 @@ onUnmounted(() => viewer?.dispose());
           </svg>
           复位
         </button>
+        <ModelImport v-model="model" :viewer="viewer" @update:model-value="stopRotation" />
       </div>
     </footer>
 
     <dialog ref="help" aria-labelledby="instructions">
       <h2 id="instructions">操作说明</h2>
       <p>拖动场景旋转视角，用双指捏合或鼠标滚轮缩放。</p>
-      <p>「自转」让物体持续旋转。「线框」显示三角面边缘。「复位」恢复初始视角并停止自转。</p>
-      <p>这是由代码生成的测试场景，当前版本尚未开放本地模型导入。</p>
+      <p>
+        「自转」环绕模型旋转视角。「线框」显示三角面边缘。「复位」恢复初始视角、停止自转并重置物理。
+      </p>
+      <p>
+        点击「导入」，选择包含 PMX
+        和贴图的文件夹。打开「模型」可检查未加载的贴图、换模型或返回初始场景。
+      </p>
       <form method="dialog"><button class="action">关闭</button></form>
     </dialog>
   </main>

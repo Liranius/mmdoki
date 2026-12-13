@@ -1,0 +1,85 @@
+// A PMX 2.0 scene built in memory: a textured panel and a red panel bound
+// to a dynamic sphere. Each panel uses one BDEF1 bone and its own material.
+export function makePmx(texturePath: string, physics = true) {
+  const bytes: number[] = [];
+  function write(...values: number[]) {
+    bytes.push(...values);
+  }
+  function floats(...values: number[]) {
+    for (const value of values) {
+      const b = Buffer.alloc(4);
+      b.writeFloatLE(value);
+      write(...b);
+    }
+  }
+  function int(value: number) {
+    const b = Buffer.alloc(4);
+    b.writeInt32LE(value);
+    write(...b);
+  }
+  function text(value: string) {
+    const b = Buffer.from(value);
+    int(b.length);
+    write(...b);
+  }
+  write(...Buffer.from('PMX '));
+  floats(2);
+  write(8, 1, 0, 1, 1, 1, 1, 1, 1); // UTF-8, 1-byte indices
+  text('Panels');
+  text('');
+  text('');
+  text('');
+
+  int(8);
+  for (const bone of [0, 1]) {
+    for (const [u, v] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ] as const) {
+      floats(2 * (u + bone - 1), 1 - 2 * v, 0, 0, 0, -1, u, v);
+      write(0, bone);
+      floats(1);
+    }
+  }
+  int(12);
+  write(0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7);
+  int(1);
+  text(texturePath);
+  int(2);
+  for (const panel of [0, 1]) {
+    text('panel' + panel);
+    text('');
+    floats(1, 1 - panel, 1 - panel, 1); // diffuse RGBA
+    floats(0, 0, 0, 1, 0, 0, 0); // specular, shininess, ambient
+    write(1); // double sided
+    floats(0, 0, 0, 1, 0);
+    write(panel === 0 ? 0 : -1, -1, 0, 1, 0); // texture, sphere, shared toon
+    text('');
+    int(6);
+  }
+  int(2);
+  for (const bone of [0, 1]) {
+    text('bone' + bone);
+    text('');
+    floats(bone * 2 - 1, 0, 0);
+    write(-1);
+    int(0);
+    write(0x1e, 0);
+    floats(0, 1, 0);
+  }
+  int(0); // morphs
+  int(0); // display frames
+  int(physics ? 1 : 0);
+  if (physics) {
+    text('falling');
+    text('');
+    write(1, 0, 0xff, 0xff, 0); // second bone, group, mask, sphere
+    floats(0.2, 0, 0, 1, 0, 0, 0, 0, 0); // size, position, rotation
+    floats(1, 0, 0, 0, 0.5);
+    write(1); // dynamic
+  }
+  int(0); // joints
+  return Buffer.from(bytes);
+}

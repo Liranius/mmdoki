@@ -1,23 +1,6 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
-// Collect errors across navigation and offline reloads. Only the WebGL test
-// consumes its one expected console error. Uncaught exceptions always fail.
-const test = base.extend<{ consoleErrors: string[] }>({
-  consoleErrors: [
-    async ({ page }, use) => {
-      const exceptions: Error[] = [];
-      const errors: string[] = [];
-      page.on('pageerror', (error) => exceptions.push(error));
-      page.on('console', (message) => {
-        if (message.type() === 'error') errors.push(message.text());
-      });
-      await use(errors);
-      expect(exceptions, 'Uncaught browser exceptions').toEqual([]);
-      expect(errors, 'Unexpected console errors').toEqual([]);
-    },
-    { auto: true },
-  ],
-});
+import { test } from './browser';
 
 // Sample one frame after Babylon renders, before WebGL clears its drawing buffer.
 function renderedPixels(page: Page, minAlpha = 200) {

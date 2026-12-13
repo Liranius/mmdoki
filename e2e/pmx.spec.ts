@@ -1,0 +1,156 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { expect, type Page } from '@playwright/test';
+
+import { test } from './browser';
+import { makePmx } from './pmxFixture';
+
+async function greenTexture(page: Page) {
+  const url = await page.evaluate(() => {
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 8;
+    const ctx = tile.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,255,0,0.5)';
+    ctx.fillRect(0, 0, 8, 8);
+    return tile.toDataURL();
+  });
+  return Buffer.from(url.split(',')[1]!, 'base64');
+}
+
+// Read the middle of each panel after the scene frame and before WebGL clears it.
+function samplePanels(page: Page) {
+  return page.locator('canvas').evaluate(async (canvas: HTMLCanvasElement) => {
+    await new Promise(requestAnimationFrame);
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 100;
+    const ctx = tile.getContext('2d')!;
+    ctx.drawImage(canvas, 0, 0, 100, 100);
+    const pixel = (x: number) => [...ctx.getImageData(x, 50, 1, 1).data];
+    return { left: pixel(30), right: pixel(70) };
+  });
+}
+
+test('offline folder import resolves relative textures, blends alpha and simulates gravity', async ({
+  page,
+  context,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  await page.reload();
+  const folder = testInfo.outputPath('模型包');
+  await mkdir(join(folder, '主'), { recursive: true });
+  await mkdir(join(folder, 'tex'), { recursive: true });
+  await writeFile(join(folder, '主', '面板.PMX'), makePmx('..\\Tex\\色.png'));
+  await writeFile(join(folder, '配件.pmx'), makePmx('missing.png', false));
+  await writeFile(join(folder, 'tex', '色.PNG'), await greenTexture(page));
+  await writeFile(join(folder, '色.PNG'), 'wrong path');
+  await page.getByRole('button', { name: '网格' }).click();
+  await page.getByRole('button', { name: '导入' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: '选择文件夹' }).click();
+  await (await chooser).setFiles(folder);
+  await page.getByRole('button', { name: '模型包/主/面板.PMX' }).click();
+  await expect(page.getByRole('status')).toHaveText('物理已开启 · 1 个刚体');
+  await expect
+    .poll(async () => (await samplePanels(page)).left)
+    .toEqual([0, expect.any(Number), 0, 128]);
+  const { left } = await samplePanels(page);
+  expect(left[1]).toBeGreaterThan(100);
+  // The second panel falls out of view. Reinitialization brings it back for a frame.
+  await expect.poll(async () => (await samplePanels(page)).right[3]).toBe(0);
+  const red = await page
+    .getByRole('button', { name: '复位' })
+    .evaluate(async (button: HTMLButtonElement) => {
+      button.click();
+      await new Promise(requestAnimationFrame);
+      const tile = document.createElement('canvas');
+      const ctx = tile.getContext('2d')!;
+      ctx.drawImage(document.querySelector('canvas')!, 0, 0, 100, 100);
+      return ctx.getImageData(70, 50, 1, 1).data[0];
+    });
+  expect(red).toBeGreaterThan(100);
+  await expect.poll(async () => (await samplePanels(page)).right[3]).toBe(0);
+  await page.getByRole('button', { name: '模型' }).click();
+  await page.getByRole('button', { name: '返回初始场景' }).click();
+  await expect(page.getByText('初始场景', { exact: true })).toBeVisible();
+});
+
+test('missing textures stay local and invalid replacements leave the active model intact', async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('not-selected.png')) requests.push(request.url());
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: '导入' }).click();
+  const input = page.getByLabel('PMX 和贴图');
+  const name = 'panels.pmx';
+  const mimeType = 'application/octet-stream';
+  await input.setInputFiles({ name, mimeType, buffer: makePmx('not-selected.png', false) });
+  await expect(page.getByRole('status')).toContainText('1 张贴图未加载');
+  await page.getByRole('button', { name: '模型' }).click();
+  await expect(page.getByText('not-selected.png')).toBeVisible();
+  await input.setInputFiles({ name: 'invalid.pmx', mimeType, buffer: Buffer.from('broken') });
+  await expect(page.getByRole('alert')).toContainText('导入失败');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTitle(name)).toBeVisible();
+  await expect.poll(async () => (await samplePanels(page)).right[0]).toBeGreaterThan(100);
+  await page.getByRole('button', { name: '模型' }).click();
+  await input.setInputFiles([
+    { name, mimeType, buffer: makePmx('tex/色.png', false) },
+    { name: '色.png', mimeType: 'image/png', buffer: await greenTexture(page) },
+  ]);
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('模型无刚体');
+  await expect.poll(async () => (await samplePanels(page)).left[3]).toBe(128);
+  expect(requests).toEqual([]);
+});
+
+test('a failed WASM download can be retried without a reload or a new file', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      if (url.endsWith('.wasm')) {
+        window.fetch = fetch;
+        return Promise.reject(new TypeError('Interrupted WASM download'));
+      }
+      return fetch(input, init);
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: '导入' }).click();
+  const input = page.getByLabel('PMX 和贴图');
+  const file = { name: 'retry.pmx', mimeType: 'application/octet-stream', buffer: makePmx('') };
+  await input.setInputFiles(file);
+  await expect(page.getByRole('alert')).toContainText('导入失败');
+  await input.setInputFiles(file);
+  await expect(page.getByRole('status')).toHaveText('物理已开启 · 1 个刚体');
+});
+
+test('the compact landscape toolbar stays clear of the wordmark and opens the picker', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto('/');
+  const tools = page.getByRole('group', { name: '视图控制' });
+  await expect(tools).toBeVisible();
+  const box = (await tools.boundingBox())!;
+  const logo = (await page.getByRole('img', { name: 'MMDoki' }).boundingBox())!;
+  expect(box.x + box.width).toBeLessThan(logo.x);
+  await page.getByRole('button', { name: '导入' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: '选择文件', exact: true }).click();
+  await (
+    await chooser
+  ).setFiles({ name: 'readme.txt', mimeType: 'text/plain', buffer: Buffer.alloc(0) });
+  await expect(page.getByRole('alert')).toContainText('未找到 PMX');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: '导入' })).toBeFocused();
+});

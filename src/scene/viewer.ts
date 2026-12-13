@@ -8,8 +8,9 @@ import { Scene } from '@babylonjs/core/scene';
 import { RegisterPmxLoader } from 'babylon-mmd/esm/Loader/pmxLoader.pure';
 
 import { createGem, createGrid } from './geometry';
+import type { loadPmx } from './pmx';
 
-export function createPreviewScene(engine: Engine) {
+function createStage(engine: Engine) {
   RegisterPmxLoader();
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0, 0, 0, 0);
@@ -23,13 +24,43 @@ export function createPreviewScene(engine: Engine) {
 
   const light = new HemisphericLight('studio', Vector3.Up(), scene);
   light.groundColor = Color3.White();
+  return { scene, camera, grid: createGrid(scene) };
+}
+
+export function createPreviewScene(engine: Engine) {
+  const stage = createStage(engine);
+  const { scene } = stage;
   const material = new StandardMaterial('facets', scene);
   material.backFaceCulling = false;
   material.specularColor = Color3.Black();
   const gem = createGem(scene);
   gem.material = material;
-  const grid = createGrid(scene);
-  return { scene, camera, gem, grid, material };
+  stage.grid.position.y = -1.52;
+  return { ...stage, gem, material, materials: [material] };
+}
+
+type Model = Awaited<ReturnType<typeof loadPmx>>;
+type Stage = ReturnType<typeof createStage> &
+  Pick<Model, 'materials'> &
+  Partial<Pick<Model, 'bounds' | 'resetPhysics'>>;
+
+function fitRadius({ camera, grid, bounds }: Stage, aspect: number) {
+  if (!bounds) return Math.max(6.8, 4.9 / aspect);
+  const { size, center } = bounds;
+  const span = Math.max(size.x, size.y, size.z);
+  // Reserve vertical space for the toolbar. Only geometry contributes to framing,
+  // even when an unweighted body drifts far away during simulation.
+  const radius =
+    size.z / 2 +
+    Math.max(size.y / 0.62, size.x / (aspect * 0.8), span / 2) / (2 * Math.tan(camera.fov / 2));
+  camera.lowerRadiusLimit = span * 0.04;
+  camera.upperRadiusLimit = radius * 4;
+  camera.minZ = span / 1000;
+  camera.maxZ = radius * 6;
+  const scale = span / 3;
+  grid.scaling.setAll(scale);
+  grid.position.set(center.x, center.y - size.y / 2, center.z);
+  return radius;
 }
 
 export function mountViewer(canvas: HTMLCanvasElement) {
@@ -37,46 +68,83 @@ export function mountViewer(canvas: HTMLCanvasElement) {
   const engine = new Engine(canvas, true, { alpha: true, canvasTabIndex: 0 });
   try {
     engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 2));
-    const { scene, camera, gem, grid, material } = createPreviewScene(engine);
-    camera.attachControl(canvas, false);
-
-    const fitRadius = () =>
-      Math.max(6.8, (4.9 * canvas.clientHeight) / Math.max(canvas.clientWidth, 1));
-    let radius = fitRadius();
+    let active: Stage = createPreviewScene(engine);
+    let rotating = false;
+    let wireframe = false;
+    let gridVisible = true;
+    let generation = 0;
+    const aspect = () => Math.max(canvas.clientWidth, 1) / Math.max(canvas.clientHeight, 1);
+    let radius = fitRadius(active, aspect());
     const reset = () => {
-      camera.alpha = -1.2;
-      camera.beta = 1.27;
+      const { camera, bounds } = active;
+      camera.setTarget(bounds?.center ?? Vector3.Zero());
+      camera.alpha = bounds ? -Math.PI / 2 : -1.2;
+      camera.beta = bounds ? Math.PI / 2 : 1.27;
       camera.radius = radius;
       camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
-      gem.rotation.y = 0;
+      active.resetPhysics?.();
     };
+    const replace = (next: Stage) => {
+      active.scene.dispose();
+      active = next;
+      active.camera.attachControl(canvas, false);
+      active.grid.setEnabled(gridVisible);
+      for (const material of active.materials) material.wireframe = wireframe;
+      radius = fitRadius(active, aspect());
+      reset();
+    };
+    active.camera.attachControl(canvas, false);
     reset();
     const observer = new ResizeObserver(() => {
       engine.resize();
-      const nextRadius = fitRadius();
+      const nextRadius = fitRadius(active, aspect());
       // Keep the user's zoom level when the aspect ratio changes.
-      camera.radius *= nextRadius / radius;
+      active.camera.radius *= nextRadius / radius;
       radius = nextRadius;
     });
     observer.observe(canvas);
-    let rotating = false;
     engine.runRenderLoop(() => {
-      if (rotating) gem.rotation.y += Math.min(engine.getDeltaTime(), 50) * 0.0007;
-      scene.render();
+      if (rotating) active.camera.alpha += Math.min(engine.getDeltaTime(), 50) * 0.0007;
+      active.scene.render();
     });
 
     return {
       reset,
+      async importModel(file: File, files: readonly File[]) {
+        const request = ++generation;
+        const { loadPmx } = await import('./pmx');
+        if (request !== generation) return;
+        // Stage in a separate scene so failed imports never alter the current view.
+        const next = createStage(engine);
+        try {
+          const model = await loadPmx(next.scene, file, files);
+          if (request !== generation) return;
+          replace({ ...next, ...model });
+          return model.info;
+        } finally {
+          if (active.scene !== next.scene) next.scene.dispose();
+        }
+      },
+      cancelImport() {
+        generation++;
+      },
+      showPreview() {
+        generation++;
+        replace(createPreviewScene(engine));
+      },
       setRotating(value: boolean) {
         rotating = value;
       },
       setWireframe(value: boolean) {
-        material.wireframe = value;
+        wireframe = value;
+        for (const material of active.materials) material.wireframe = value;
       },
       setGrid(value: boolean) {
-        grid.setEnabled(value);
+        gridVisible = value;
+        active.grid.setEnabled(value);
       },
       dispose() {
+        generation++;
         observer.disconnect();
         engine.dispose();
       },

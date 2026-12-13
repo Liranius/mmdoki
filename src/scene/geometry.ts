@@ -61,18 +61,17 @@ export function createGem(scene: Scene) {
 export function createGrid(scene: Scene) {
   const lines: Vector3[][] = [];
   const colors: Color4[][] = [];
-  const y = -1.52;
   for (let i = -12; i <= 12; i++) {
     const points: Vector3[] = [];
     const shades: Color4[] = [];
     for (let j = -12; j <= 12; j++) {
       const fade = Math.max(0, 1 - Math.hypot(i, j) / 12);
-      points.push(new Vector3(i / 2, y, j / 2));
+      points.push(new Vector3(i / 2, 0, j / 2));
       shades.push(new Color4(0.36, 0.42, 0.88, 0.36 * fade));
     }
     lines.push(
       points,
-      points.map(({ x, z }) => new Vector3(z, y, x)),
+      points.map(({ x, z }) => new Vector3(z, 0, x)),
     );
     colors.push(shades, shades);
   }

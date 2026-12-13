@@ -65,6 +65,9 @@ h1 img {
 }
 
 .scene-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   margin-left: 10px;
   border-left: 1px solid #cbc5ec;
   padding-left: 18px;
@@ -149,13 +152,13 @@ footer {
   pointer-events: auto;
 }
 
-.tools button {
+.tools > button {
   color: #484068;
   font-size: 12px;
   font-weight: 500;
   flex-direction: column;
   gap: 5px;
-  width: clamp(52px, 18vw, 76px);
+  width: clamp(44px, 17vw, 76px);
   height: 62px;
 }
 
@@ -171,12 +174,82 @@ button[aria-pressed='true'] {
   font-weight: 650;
 }
 
+.tools > .import {
+  color: #5034be;
+  background-color: #eeeaff;
+  font-weight: 650;
+}
+
 dialog {
+  text-align: left;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
   border: 0;
   color: inherit;
   padding: 28px;
   border-radius: 24px;
   width: min(70vw, 340px);
+}
+
+.dialog-header,
+.pickers {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dialog-header button {
+  margin-right: -10px;
+}
+
+.pickers {
+  margin-top: 20px;
+}
+
+.pickers button,
+.choices button {
+  background-color: #f1edff;
+  width: 100%;
+  padding: 6px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.choices,
+details ul {
+  max-height: 24dvh;
+  overflow: auto;
+  padding: 4px;
+  margin: 6px 0;
+}
+
+.choices button {
+  margin-bottom: 4px;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 10px 12px;
+}
+
+details,
+dialog [role='alert'] {
+  margin-top: 12px;
+  color: #933e22;
+  font-size: 14px;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.unload {
+  margin: 10px auto 0;
+  color: #5034be;
+}
+
+dialog .privacy {
+  font-size: 12px;
+  text-align: center;
 }
 
 dialog::backdrop {
@@ -203,6 +276,10 @@ dialog p {
 }
 
 @media (height <= 560px) and (orientation: landscape) {
+  header {
+    left: calc(max(16px, env(safe-area-inset-left)) + 80px);
+  }
+
   .hint {
     display: none;
   }
@@ -210,16 +287,28 @@ dialog p {
   footer {
     left: max(16px, env(safe-area-inset-left));
     transform: none;
-    bottom: 16px;
+    bottom: max(12px, env(safe-area-inset-bottom));
   }
 
   .tools {
     flex-direction: column;
+    max-height: calc(100dvh - 40px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+    overflow-y: auto;
   }
 
-  .tools button {
+  .tools > button {
     width: 48px;
     height: 48px;
     gap: 1px;
+  }
+}
+
+@media (height <= 380px) and (orientation: landscape) {
+  h1 img {
+    width: 114px;
+  }
+
+  header {
+    padding-top: 4px;
   }
 }
