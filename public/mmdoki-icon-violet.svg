@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1254" height="1254" viewBox="0 0 1254 1254" role="img" aria-labelledby="mmdoki-violet-title">
+  <title id="mmdoki-violet-title">MMDoki</title>
+  <defs>
+    <!-- Coincident stops keep the shared D in two flat inks. -->
+    <linearGradient id="mmdoki-violet-split" gradientUnits="userSpaceOnUse" x1="356" y1="469.5" x2="756" y2="830.5">
+      <stop offset=".5" stop-color="#02f6d9"/>
+      <stop offset=".5" stop-color="#fc4997"/>
+    </linearGradient>
+    <linearGradient id="mmdoki-violet-sky" x1="10%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0" stop-color="#b476ff"/>
+      <stop offset="1" stop-color="#527eff"/>
+    </linearGradient>
+  </defs>
+  <path id="mmdoki-violet-background" fill="url(#mmdoki-violet-sky)" d="M0 0H1254V1254H0Z"/>
+  <path id="mmdoki-violet-sticker" fill="#fff" d="
+    M459 249.5H690
+    C750 249.5 805 268 853 292
+    C883 277 903 250 914 223
+    C923 201 940 191 962 191
+    C987 191 1003 204 1011 226
+    C1024 262 1042 284 1072 296
+    C1090 305 1100 322 1100 344
+    C1100 365 1090 383 1067 393
+    Q1020 413 998 456
+    C1014 497 1022 545 1022 594
+    C1022 841 847 1021.5 622 1021.5
+    H291C234 1021.5 189 966 204 900
+    L338 348C352 293 402 249.5 459 249.5Z"/>
+  <path id="mmdoki-violet-outline" fill="#100139" d="
+    M459 282H688
+    C748 282 797 298 847 326
+    C898 302 925 270 940 234
+    C943 224 951 219.5 962 219.5
+    C973 219.5 981 225 985 236
+    C999 277 1024 305 1058 321
+    C1076 330 1076 356 1059 365
+    Q995 393 964 459
+    C982 500 990 546 990 594
+    C990 822 828 989 622 989
+    H291C252 989 225 950 235 908
+    L369 355C380 313 417 282 459 282Z"/>
+  <path id="mmdoki-violet-shared-D" fill="url(#mmdoki-violet-split)" d="
+    M459 312H688
+    C741 312 788 326 827 350
+    C908 400 960.5 479 960.5 594
+    C960.5 799 813 959.5 620 959.5
+    H293C271 959.5 258 941 263.5 917
+    L398 361C406 332 433 312 459 312Z"/>
+  <g id="mmdoki-violet-heart">
+    <path fill="#100139" d="
+      M639 522C623 499 595 485.5 566 485.5
+      C510 485.5 464.5 530 464.5 589
+      C464.5 658 539 727 626 801
+      C725 730 807 659 807 584
+      C807 525 767 485.5 712 485.5
+      C684 485.5 661 500 639 522Z"/>
+    <path fill="#fff" d="
+      M638.5 569C618 530 593 514.5 564 514.5
+      C525 514.5 494 547 494 589
+      C494 641 555 705 628 765.5
+      C712 702 779 644 779 584
+      C779 542 751 514.5 715 514.5
+      C686 514.5 660 534 638.5 569Z"/>
+  </g>
+  <g id="mmdoki-violet-keyframe">
+    <path fill="#100139" d="
+      M847 326L945 285L1033 339L964 459
+      C954 475 930 473 923 451
+      Q899 395 848 369C831 361 828 335 847 326Z"/>
+    <path fill="#fec204" d="
+      M962 242Q984 312 1049 344
+      Q981 375 946 447Q920 379 856 346
+      Q929 317 962 242Z"/>
+  </g>
+</svg>
