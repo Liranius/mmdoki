@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue';
 
 import ModelImport from './ModelImport.vue';
+import PosePanel from './PosePanel.vue';
 import type { ModelInfo } from './scene/pmx';
+import type { SavedPose } from './scene/poseEditor';
 import type { mountViewer } from './scene/viewer';
 
 import './style.css';
+import './pose.css';
 
 const canvas = useTemplateRef('canvas');
 const help = useTemplateRef('help');
@@ -15,6 +18,15 @@ const wireframe = ref(false);
 const grid = ref(true);
 const viewer = shallowRef<ReturnType<typeof mountViewer>>();
 const model = shallowRef<ModelInfo>();
+const editing = ref(false);
+const savedPose = shallowRef<SavedPose>();
+const poseButton = useTemplateRef('poseButton');
+
+async function closeEditor() {
+  editing.value = false;
+  await nextTick();
+  poseButton.value?.focus();
+}
 
 async function start() {
   status.value = 'loading';
@@ -44,7 +56,7 @@ onUnmounted(() => viewer.value?.dispose());
 </script>
 
 <template>
-  <main>
+  <main :class="{ editing }">
     <header>
       <h1>
         <img src="/mmdoki-wordmark.svg" width="156" height="52" alt="MMDoki" />
@@ -66,6 +78,12 @@ onUnmounted(() => viewer.value?.dispose());
       <p>场景加载失败，请检查浏览器是否支持 WebGL。</p>
       <button class="action" @click="start">重新加载</button>
     </div>
+    <PosePanel
+      v-else-if="editing && model"
+      v-model="savedPose"
+      :editor="model.editor"
+      @close="closeEditor"
+    />
     <footer v-else-if="viewer">
       <p v-if="model" class="hint" role="status">
         {{ model.rigidBodies ? '物理已开启 · ' + model.rigidBodies + ' 个刚体' : '模型无刚体' }}
@@ -121,6 +139,21 @@ onUnmounted(() => viewer.value?.dispose());
           </svg>
           复位
         </button>
+        <button
+          v-if="model?.editor.pose.joints.length"
+          ref="poseButton"
+          class="pose-button"
+          @click="
+            stopRotation();
+            editing = true;
+          "
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="5" r="2.5" />
+            <path d="M4 9l8 2 8-2m-8 2v4m-5 6 5-6 5 6" />
+          </svg>
+          骨骼
+        </button>
         <ModelImport v-model="model" :viewer="viewer" @update:model-value="stopRotation" />
       </div>
     </footer>
@@ -134,6 +167,9 @@ onUnmounted(() => viewer.value?.dispose());
       <p>
         点击「导入」选择 ZIP、模型文件夹或 PMX
         和贴图。文件名乱码时可切换编码。打开「模型」可检查未加载的贴图、换模型或返回初始场景。
+      </p>
+      <p v-if="model">
+        打开「骨骼」选择关节。左右拖动圆形手柄旋转，拖动菱形手柄移动。清除调整可恢复原动作。暂存仅保留本页最近一次调整，刷新后清除。
       </p>
       <form method="dialog"><button class="action">关闭</button></form>
     </dialog>

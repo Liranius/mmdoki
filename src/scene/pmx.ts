@@ -15,11 +15,14 @@ import wasmUrl from 'babylon-mmd/esm/Runtime/Optimized/wasm/spr/index_bg.wasm?ur
 
 import type { ModelFile } from './localFiles';
 import { localMaterials } from './localMaterials';
+import { createPoseLayer } from './pose';
+import { createPoseEditor, type PoseEditor } from './poseEditor';
 
 export interface ModelInfo {
   name: string;
   rigidBodies: number;
   missing: string[];
+  editor: PoseEditor;
 }
 
 async function initializeWasm() {
@@ -60,7 +63,8 @@ function meshBounds(meshes: readonly Mesh[]) {
 export async function loadPmx(scene: Scene, file: ModelFile, files: readonly ModelFile[]) {
   RegisterDxBmpTextureLoader();
   const { materialBuilder, missing } = localMaterials(file, files);
-  const result = await ImportMeshAsync(new Uint8Array(await file.arrayBuffer()), scene, {
+  const bytes = await file.arrayBuffer();
+  const result = await ImportMeshAsync(new Uint8Array(bytes), scene, {
     pluginExtension: '.pmx',
     pluginOptions: { mmdmodel: { materialBuilder, boundingBoxMargin: 0 } },
   });
@@ -68,8 +72,12 @@ export async function loadPmx(scene: Scene, file: ModelFile, files: readonly Mod
   if (!(root instanceof Mesh) || !MmdMesh.isMmdSkinnedMesh(root)) {
     throw new Error('Invalid PMX root');
   }
-  const { meshes, materials } = root.metadata;
+  const { meshes, materials, bones } = root.metadata;
   const bounds = meshBounds(meshes);
+  // A different model can reuse every joint name. Only match exact PMX data.
+  const modelKey = crypto.subtle
+    ? new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).join('-')
+    : Symbol();
   const wasm = await loadPhysics();
   if (scene.isDisposed) throw new Error('Scene disposed');
   // The scene owns this runtime, including its render observers and Bullet world.
@@ -81,6 +89,12 @@ export async function loadPmx(scene: Scene, file: ModelFile, files: readonly Mod
   runtime.register(scene);
   const resetPhysics = () => runtime.initializeMmdModelPhysics(model);
   const info: ModelInfo = {
+    editor: createPoseEditor(
+      scene,
+      createPoseLayer(runtime, model, bones),
+      modelKey,
+      Math.max(...bounds.size.asArray()),
+    ),
     name: file.name,
     rigidBodies: model.rigidBodyStates.length,
     missing: [...missing],

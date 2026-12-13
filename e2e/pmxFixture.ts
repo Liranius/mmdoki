@@ -1,6 +1,6 @@
 // A PMX 2.0 scene built in memory: a textured panel and a red panel bound
 // to a dynamic sphere. Each panel uses one BDEF1 bone and its own material.
-export function makePmx(texturePath: string, physics = true) {
+export function makePmx(texturePath: string, physics = true, chain = false) {
   const bytes: number[] = [];
   function write(...values: number[]) {
     bytes.push(...values);
@@ -59,15 +59,33 @@ export function makePmx(texturePath: string, physics = true) {
     text('');
     int(6);
   }
-  int(2);
-  for (const bone of [0, 1]) {
-    text('bone' + bone);
+  const names = chain
+    ? ['hip', 'knee', 'ankle', 'footIK', 'spare', 'toe', 'toeIK']
+    : ['bone0', 'bone1'];
+  const parents = [-1, 0, 1, -1, -1, 2, 3];
+  int(names.length);
+  for (const [bone, name] of names.entries()) {
+    text(name);
     text('');
-    floats(bone * 2 - 1, 0, 0);
-    write(-1);
-    int(0);
-    write(0x1e, 0);
-    floats(0, 1, 0);
+    if (chain) floats(bone >= 5 ? 0.5 : 0, 1 - Math.min(bone, 2), 0);
+    else floats(bone * 2 - 1, 0, 0);
+    write(chain ? parents[bone]! : -1);
+    int(bone === 3 ? 1 : bone === 6 ? 2 : 0);
+    write(bone === 3 || bone === 6 ? 0x3e : 0x1e, 0);
+    floats(0, -1, 0);
+    if (bone === 3) {
+      write(2); // ankle target
+      int(64);
+      floats(1);
+      int(2);
+      write(1, 0, 0, 0); // knee and hip, unconstrained
+    } else if (bone === 6) {
+      write(5); // toe target, controller parented to footIK
+      int(32);
+      floats(1);
+      int(1);
+      write(2, 0);
+    }
   }
   int(0); // morphs
   int(0); // display frames

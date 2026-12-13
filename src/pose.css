@@ -1,0 +1,232 @@
+.tools:where(:has(.pose-button)) > button {
+  width: clamp(44px, calc((100vw - 52px) / 6), 72px);
+}
+
+.editing {
+  --panel-height: min(290px, 54dvh);
+  --panel-width: min(100%, 420px);
+}
+
+.editing:has(.frame) {
+  --panel-height: min(340px, 58dvh);
+}
+
+.editing canvas {
+  height: calc(100% - var(--panel-height) - env(safe-area-inset-bottom));
+}
+
+.joint-marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  top: 0;
+  left: 0;
+  padding: 0;
+  touch-action: none;
+  cursor: ew-resize;
+}
+
+.joint-marker:focus-visible {
+  outline: 3px solid #5034be;
+  outline-offset: 2px;
+}
+
+.joint-marker[hidden] {
+  display: none;
+}
+
+.joint-marker span {
+  width: 16px;
+  height: 16px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #7441de;
+  box-shadow:
+    0 0 0 1px #4c239d,
+    0 2px 10px #392e7666;
+}
+
+.joint-marker.moving {
+  cursor: move;
+}
+
+.joint-marker.moving span {
+  transform: rotate(45deg);
+  border-radius: 5px;
+  background: #375dd1;
+}
+
+.pose-panel {
+  position: absolute;
+  bottom: env(safe-area-inset-bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  width: var(--panel-width);
+  max-height: var(--panel-height);
+  box-sizing: border-box;
+  overflow-y: auto;
+  border-radius: 26px 26px 0 0;
+  background: #fff;
+  color: #21173f;
+  padding: 8px clamp(10px, 4vw, 20px) 12px;
+  box-shadow: 0 6px 40px #4324941c;
+  font-size: 14px;
+  font-weight: 600;
+  display: grid;
+  gap: 6px;
+  overscroll-behavior: contain;
+}
+
+.pose-panel h2 {
+  font-size: 17px;
+  margin-right: auto;
+}
+
+.pose-row,
+.segments,
+.number-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pose-row {
+  justify-content: space-between;
+}
+
+.pose-row button {
+  color: #5232b6;
+  padding: 0 10px;
+  flex: none;
+}
+
+.pose-row .finish {
+  background: linear-gradient(120deg, #7643da, #435bd3);
+  color: white;
+  border-radius: 99px;
+  min-width: 62px;
+}
+
+.pose-row select,
+.pose-row input {
+  box-sizing: border-box;
+  height: 44px;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  accent-color: #653bd3;
+  flex: 1;
+  margin: 0;
+}
+
+.pose-row select,
+.number-field {
+  padding: 0 10px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid #ded9ee;
+}
+
+.number-field {
+  width: 72px;
+  margin-left: 10px;
+}
+
+.number-field input {
+  border: 0;
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+  text-align: right;
+  width: 100%;
+}
+
+.segments,
+.actions button,
+.pose-row .mode {
+  border-radius: 14px;
+  background: #f3effd;
+}
+
+.actions button {
+  flex: 1;
+}
+
+.pose-row button:disabled {
+  color: #77718c;
+  cursor: default;
+}
+
+.segments button[aria-pressed='true'] {
+  color: white;
+  background: #6038cc;
+}
+
+.pose-note,
+.pose-panel [role='alert'] {
+  font-size: 12px;
+  font-weight: 500;
+  color: #645b80;
+  text-align: center;
+  line-height: 18px;
+}
+
+.pose-panel [role='alert'] {
+  color: #b82338;
+}
+
+.frame {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (width <= 355px), (height <= 560px) {
+  .pose-row button {
+    padding-inline: 6px;
+  }
+
+  .pose-panel {
+    padding-inline: 10px;
+    gap: 3px;
+  }
+}
+
+@media (width >= 820px), (height <= 560px) and (orientation: landscape) {
+  .editing {
+    --panel-width: clamp(290px, 40vw, 360px);
+  }
+
+  .editing canvas {
+    height: 100%;
+    width: calc(100% - var(--panel-width) - env(safe-area-inset-right));
+  }
+
+  .editing header {
+    left: max(12px, env(safe-area-inset-left));
+    right: calc(var(--panel-width) + 12px + env(safe-area-inset-right));
+  }
+
+  .pose-panel {
+    inset: 50% max(8px, env(safe-area-inset-right)) auto auto;
+    width: calc(var(--panel-width) - 8px);
+    transform: translateY(-50%);
+    max-height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border-radius: 24px;
+  }
+}
+
+@media (height <= 560px) and (orientation: landscape) {
+  .tools:has(.pose-button) > button {
+    width: 48px;
+  }
+}
+
+@media (height <= 340px) and (orientation: landscape) {
+  .pose-panel {
+    gap: 1px;
+    padding-block: 6px;
+  }
+}
