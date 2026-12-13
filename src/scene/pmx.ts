@@ -72,7 +72,7 @@ export async function loadPmx(scene: Scene, file: ModelFile, files: readonly Mod
   if (!(root instanceof Mesh) || !MmdMesh.isMmdSkinnedMesh(root)) {
     throw new Error('Invalid PMX root');
   }
-  const { meshes, materials, bones } = root.metadata;
+  const { meshes, materials, bones, rigidBodies } = root.metadata;
   const bounds = meshBounds(meshes);
   // A different model can reuse every joint name. Only match exact PMX data.
   const modelKey = crypto.subtle
@@ -91,7 +91,7 @@ export async function loadPmx(scene: Scene, file: ModelFile, files: readonly Mod
   const info: ModelInfo = {
     editor: createPoseEditor(
       scene,
-      createPoseLayer(runtime, model, bones),
+      createPoseLayer(runtime, model, bones, rigidBodies),
       modelKey,
       Math.max(...bounds.size.asArray()),
     ),

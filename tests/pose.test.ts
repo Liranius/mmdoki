@@ -23,6 +23,7 @@ import { MmdWasmPhysics } from 'babylon-mmd/esm/Runtime/Optimized/Physics/mmdWas
 import { afterEach, expect, test } from 'vitest';
 
 import { makePmx } from '../e2e/pmxFixture';
+import { findArms } from '../src/scene/armIk';
 import { localMaterials } from '../src/scene/localMaterials';
 import { createPoseLayer } from '../src/scene/pose';
 
@@ -51,8 +52,11 @@ async function rig(physics = false) {
   });
   const root = result.meshes[0];
   if (!(root instanceof Mesh) || !MmdMesh.isMmdSkinnedMesh(root)) throw new Error('fixture');
-  const { bones } = root.metadata;
-  const runtime = new MmdWasmRuntime(wasm, scene, new MmdWasmPhysics(scene));
+  const { bones, rigidBodies } = root.metadata;
+  // The runtime's animation delta and Bullet clock are independent.
+  const physicsRuntime = new MmdWasmPhysics(scene);
+  physicsRuntime.createPhysicsClock = () => ({ getDeltaTime: () => 1 / 60 });
+  const runtime = new MmdWasmRuntime(wasm, scene, physicsRuntime);
   const model = runtime.createMmdModel(root, { buildPhysics: true });
   function step() {
     runtime.beforePhysics(1000 / 60);
@@ -62,8 +66,8 @@ async function rig(physics = false) {
     return model.runtimeBones[id]!.getWorldTranslationToRef(Vector3.Zero());
   }
   step();
-  const pose = createPoseLayer(runtime, model, bones);
-  return { runtime, model, pose, step, point };
+  const pose = createPoseLayer(runtime, model, bones, rigidBodies);
+  return { runtime, model, pose, step, point, bones };
 }
 
 test('two unit-length segments have an independently controllable IK target', async () => {
@@ -74,10 +78,10 @@ test('two unit-length segments have an independently controllable IK target', as
   expect(Vector3.Distance(point(2), new Vector3(1, 0, 0))).toBeLessThan(0.001);
 });
 
-function motion(degrees = 30) {
-  const hip = new MmdBoneAnimationTrack('hip', 2);
-  hip.frameNumbers.set([0, 30]);
-  hip.rotations.set([
+function motion(degrees = 30, boneName = 'hip') {
+  const track = new MmdBoneAnimationTrack(boneName, 2);
+  track.frameNumbers.set([0, 30]);
+  track.rotations.set([
     0,
     0,
     0,
@@ -87,12 +91,12 @@ function motion(degrees = 30) {
     Math.sin((degrees * Math.PI) / 360),
     Math.cos((degrees * Math.PI) / 360),
   ]);
-  hip.rotationInterpolations.set([20, 107, 20, 107, 20, 107, 20, 107]);
-  hip.physicsToggles.fill(1);
+  track.rotationInterpolations.set([20, 107, 20, 107, 20, 107, 20, 107]);
+  track.physicsToggles.fill(1);
   const properties = new MmdPropertyAnimationTrack(1, ['footIK']);
   properties.visibles.fill(1);
   properties.getIkState(0).fill(0);
-  return new MmdAnimation('motion', [hip], [], [], properties, new MmdCameraAnimationTrack(0));
+  return new MmdAnimation('motion', [track], [], [], properties, new MmdCameraAnimationTrack(0));
 }
 
 test('baking the solved links before disabling IK preserves the knee and ankle across a fresh import', async () => {
@@ -227,4 +231,111 @@ test('Bullet hands a dynamic bone to a local edit and can resume gravity', async
   runtime.initializeMmdModelPhysics(model);
   for (let i = 0; i < 20; i++) step();
   expect(point(1).y).toBeLessThan(1);
+});
+
+test('arm IK respects twist joints, retains the bend and bakes FK when the shoulder is rotated', async () => {
+  const { pose, model, point, step } = await rig();
+  expect(pose.joints.filter((j) => j.arm).map((j) => j.id)).toEqual([8, 10, 12]);
+  pose.setAxis(7, 'rotation', 'z', 90);
+  pose.setAxis(9, 'rotation', 'x', 25);
+  pose.setAxis(11, 'rotation', 'x', -35);
+  step();
+  const start = point(12);
+  pose.switchIk(12);
+  step();
+  expect(Vector3.Distance(point(12), start)).toBeLessThan(0.00001);
+  pose.setAxis(12, 'position', 'x', -1);
+  pose.setAxis(12, 'position', 'y', -1);
+  step();
+  const wrist = point(12),
+    elbow = point(10);
+  expect(Vector3.Distance(wrist, new Vector3(0.5, 1, 0))).toBeLessThan(0.00001);
+  expect(Vector3.Distance(elbow, new Vector3(0, 0.5, Math.SQRT1_2))).toBeLessThan(0.00001);
+  expect(model.runtimeBones[12]!.linkedBone.position.x).toBeCloseTo(0.5);
+  expect(model.runtimeBones[9]!.linkedBone.rotationQuaternion.x).toBeCloseTo(
+    Math.sin((25 * Math.PI) / 360),
+  );
+  expect(model.runtimeBones[11]!.linkedBone.rotationQuaternion.x).toBeCloseTo(
+    Math.sin((-35 * Math.PI) / 360),
+  );
+  pose.switchIk(12);
+  step();
+  expect(pose.ikEnabled(12)).toBe(false);
+  expect(Vector3.Distance(point(12), wrist)).toBeLessThan(0.00001);
+  expect(Vector3.Distance(point(10), elbow)).toBeLessThan(0.00001);
+  pose.switchIk(12);
+  step();
+  expect(Vector3.Distance(point(10), elbow)).toBeLessThan(0.00001);
+  const other = await rig();
+  other.pose.restore(pose.snapshot());
+  other.step();
+  expect(Vector3.Distance(other.point(12), wrist)).toBeLessThan(0.00001);
+  expect(Vector3.Distance(other.point(10), elbow)).toBeLessThan(0.00001);
+});
+
+test('unreachable and folded arm goals preserve link lengths and return to the original bend', async () => {
+  const { pose, point, step } = await rig();
+  pose.switchIk(12);
+  pose.setAxis(12, 'position', 'x', -1);
+  step();
+  const bent = point(10);
+  for (const x of [2, -2, -4, 0, -1]) {
+    pose.setAxis(12, 'position', 'x', x);
+    step();
+    expect(Vector3.Distance(point(10), point(8))).toBeCloseTo(1, 5);
+    expect(Vector3.Distance(point(12), point(10))).toBeCloseTo(1, 5);
+    expect(point(12).x).toBeCloseTo(Math.min(1.5, 1.5 + x), 5);
+    expect(pose.isLimited(12)).toBe(x === 2);
+  }
+  expect(Vector3.Distance(point(10), bent)).toBeLessThan(0.00001);
+  pose.clear();
+  step();
+  expect(point(12).x).toBeCloseTo(1.5, 5);
+});
+
+test('a native solver, duplicate names or an unrelated parent prevent fallback binding', async () => {
+  const { bones } = await rig();
+  const withParent = bones.map((bone, i) => (i === 10 ? { ...bone, parentBoneIndex: 7 } : bone));
+  expect(findArms(withParent, []).size).toBe(0);
+  expect(findArms([...bones, bones[10]!], []).size).toBe(0);
+  const native = bones.map((bone, i) =>
+    i === 3 ? { ...bone, ik: { ...bone.ik!, target: 12 } } : bone,
+  );
+  expect(findArms(native, []).size).toBe(0);
+});
+
+test('a folded arm keeps its elbow when a goal starts at the shoulder', async () => {
+  const { pose, point, step } = await rig();
+  pose.setAxis(10, 'rotation', 'y', 180);
+  step();
+  const bent = point(10);
+  pose.switchIk(12);
+  step();
+  expect(Vector3.Distance(point(12), point(8))).toBeLessThan(0.00001);
+  expect(Vector3.Distance(point(10), bent)).toBeLessThan(0.00001);
+});
+
+test('a moving upper-arm track resumes after releasing a wrist override', async () => {
+  const { pose, point, step } = await rig();
+  pose.setMotion(motion(60, '左腕'));
+  step();
+  const goal = point(12).add(new Vector3(-0.8, 0, -0.6));
+  pose.switchIk(12);
+  pose.setAxis(12, 'position', 'x', -0.8);
+  pose.setAxis(12, 'position', 'z', -0.6);
+  await pose.togglePlayback();
+  for (let i = 0; i < 30; i++) {
+    step();
+    expect(Vector3.Distance(point(12), goal)).toBeLessThan(0.00001);
+  }
+  await pose.togglePlayback();
+  const hand = point(12),
+    elbow = point(10);
+  pose.switchIk(12);
+  step();
+  expect(Vector3.Distance(point(10), elbow)).toBeLessThan(0.00001);
+  expect(Vector3.Distance(point(12), hand)).toBeLessThan(0.00001);
+  pose.clear();
+  step();
+  expect(point(12).y).toBeCloseTo(1, 3);
 });

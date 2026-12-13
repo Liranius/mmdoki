@@ -21,9 +21,16 @@ const range = computed(() => (moving.value ? editor.span / 2 : 180));
 const step = computed(() => (moving.value ? 0.01 : 1));
 const offset = shallowRef(pose.offset(joint.value.id));
 const value = computed(() =>
-  Number((moving.value ? offset.value.position : offset.value.angles)[axis.value].toFixed(2)),
+  Number(
+    (moving.value ? (offset.value.arm?.delta ?? offset.value.position) : offset.value.angles)[
+      axis.value
+    ].toFixed(2),
+  ),
 );
 const ik = ref(false);
+const wristTarget = computed(() => !!offset.value.arm);
+const driven = computed(() => joint.value.arm && ik.value && !wristTarget.value);
+const limited = ref(false);
 const canUndo = ref(false);
 const changed = ref(false);
 const message = ref('');
@@ -65,6 +72,8 @@ function sync() {
   const { id, controller } = joint.value;
   offset.value = pose.offset(id);
   ik.value = controller !== undefined && pose.ikEnabled(controller);
+  limited.value = pose.isLimited(id);
+  if (moving.value && !joint.value.move && !wristTarget.value) channel.value = 'rotation';
   canUndo.value = pose.canUndo;
   changed.value = pose.changed;
   message.value = '';
@@ -73,7 +82,7 @@ function sync() {
 function selectJoint(id: number) {
   joint.value = pose.joints.find((j) => j.id === id)!;
   const { move, rotate, ik } = joint.value;
-  channel.value = move && (ik || !rotate) ? 'position' : 'rotation';
+  channel.value = pose.offset(id).arm || (move && (ik || !rotate)) ? 'position' : 'rotation';
   axis.value = channel.value === 'rotation' ? 'z' : 'x';
   sync();
 }
@@ -92,6 +101,7 @@ onMounted(() => {
       frame.value = Math.round(pose.frame);
       const controller = joint.value.controller;
       if (controller !== undefined) ik.value = pose.ikEnabled(controller);
+      limited.value = pose.isLimited(joint.value.id);
     },
   );
 });
@@ -103,7 +113,7 @@ onBeforeUnmount(() => {
 });
 
 function setValue(input: number, gesture?: symbol) {
-  if (!Number.isFinite(input)) return;
+  if (driven.value || !Number.isFinite(input)) return;
   const limit = range.value;
   pose.setAxis(
     joint.value.id,
@@ -122,7 +132,7 @@ function changeNumber(event: Event) {
 }
 
 function startDrag(event: PointerEvent) {
-  if (drag || event.button !== 0) return;
+  if (driven.value || drag || event.button !== 0) return;
   const gesture = Symbol();
   const begin = value.value;
   const move = moving.value ? editor.startMove(joint.value.id, gesture) : undefined;
@@ -143,6 +153,11 @@ function toggleIk() {
   const controller = joint.value.controller;
   if (controller === undefined) return;
   pose.switchIk(controller);
+  if (joint.value.arm) {
+    if (pose.ikEnabled(controller)) selectJoint(controller);
+    else selectJoint(joint.value.id);
+    return;
+  }
   sync();
   if (!ik.value && joint.value.ik) message.value = '已切换为 FK，选择链中的关节调整旋转';
   if (ik.value && !joint.value.ik) message.value = '已切换为 IK，选择对应的 IK 控制器移动目标';
@@ -192,6 +207,7 @@ function removeMotion() {
     :class="{ moving }"
     aria-label="关节手柄"
     role="slider"
+    :aria-disabled="driven"
     tabindex="0"
     :aria-valuemin="-range"
     :aria-valuemax="range"
@@ -241,7 +257,11 @@ function removeMotion() {
       >
         <optgroup v-for="group in groups" :key="group.name" :label="group.name">
           <option v-for="item in group.joints" :key="item.id" :value="item.id">
-            {{ item.name || '骨骼' }}{{ item.ik ? ' · IK' : '' }} · #{{ item.id }}
+            {{ item.name || '骨骼'
+            }}{{
+              item.ik ? ' · IK' : item.arm && item.controller === item.id ? ' · 手臂 IK' : ''
+            }}
+            · #{{ item.id }}
           </option>
         </optgroup>
       </select>
@@ -249,61 +269,72 @@ function removeMotion() {
         {{ ik ? '转为 FK' : '转为 IK' }}
       </button>
     </div>
-    <div class="pose-row">
-      <div class="segments" role="group" aria-label="调整类型">
-        <button
-          :aria-pressed="!moving"
-          :disabled="!joint.rotate"
-          @click="
-            channel = 'rotation';
-            axis = 'z';
-          "
-        >
-          旋转
-        </button>
-        <button
-          :aria-pressed="moving"
-          :disabled="!joint.move"
-          @click="
-            channel = 'position';
-            axis = 'x';
-          "
-        >
-          移动
-        </button>
-      </div>
-      <div class="segments" role="group" aria-label="局部轴">
-        <button v-for="item in axes" :key="item" :aria-pressed="axis === item" @click="axis = item">
-          {{ item.toUpperCase() }}
-        </button>
-      </div>
+    <div v-if="driven" class="pose-row">
+      <button class="mode" @click="selectJoint(joint.controller!)">调整手腕目标</button>
+      <span>转为 FK 后可单独旋转</span>
     </div>
-    <div class="pose-row">
-      <input
-        type="range"
-        aria-label="调整幅度"
-        :min="-range"
-        :max="range"
-        :step="step"
-        :value="value"
-        @pointerdown="sliderGesture = Symbol()"
-        @pointerup="sliderGesture = undefined"
-        @pointercancel="sliderGesture = undefined"
-        @input="setValue(($event.target as HTMLInputElement).valueAsNumber, sliderGesture)"
-      />
-      <label class="number-field">
+    <template v-else>
+      <div class="pose-row">
+        <div class="segments" role="group" aria-label="调整类型">
+          <button
+            :aria-pressed="!moving"
+            :disabled="!joint.rotate"
+            @click="
+              channel = 'rotation';
+              axis = 'z';
+            "
+          >
+            旋转
+          </button>
+          <button
+            :aria-pressed="moving"
+            :disabled="!joint.move && !wristTarget"
+            @click="
+              channel = 'position';
+              axis = 'x';
+            "
+          >
+            移动
+          </button>
+        </div>
+        <div class="segments" role="group" aria-label="局部轴">
+          <button
+            v-for="item in axes"
+            :key="item"
+            :aria-pressed="axis === item"
+            @click="axis = item"
+          >
+            {{ item.toUpperCase() }}
+          </button>
+        </div>
+      </div>
+      <div class="pose-row">
         <input
-          type="number"
-          aria-label="调整数值"
+          type="range"
+          aria-label="调整幅度"
           :min="-range"
           :max="range"
           :step="step"
           :value="value"
-          @change="changeNumber"
+          @pointerdown="sliderGesture = Symbol()"
+          @pointerup="sliderGesture = undefined"
+          @pointercancel="sliderGesture = undefined"
+          @input="setValue(($event.target as HTMLInputElement).valueAsNumber, sliderGesture)"
         />
-        <span v-if="!moving">°</span>
-      </label>
-    </div>
+        <label class="number-field">
+          <input
+            type="number"
+            aria-label="调整数值"
+            :min="-range"
+            :max="range"
+            :step="step"
+            :value="value"
+            @change="changeNumber"
+          />
+          <span v-if="!moving">°</span>
+        </label>
+      </div>
+    </template>
     <div class="pose-row actions">
       <button @click="save">暂存姿势</button>
       <button :disabled="saved?.modelKey !== editor.modelKey" @click="restore">恢复姿势</button>
@@ -336,6 +367,10 @@ function removeMotion() {
       <button :disabled="busy" @click="removeMotion">卸载动作</button>
     </div>
     <p v-if="error" role="alert">{{ error }}</p>
+    <p v-else-if="driven" class="pose-note" role="status">当前关节跟随手腕目标</p>
+    <p v-else-if="!message && wristTarget && moving" class="pose-note" role="status">
+      {{ limited ? '目标超出手臂可达范围，已停在最近位置' : '拖动菱形手柄调整手腕目标' }}
+    </p>
     <p v-else class="pose-note" role="status">
       {{
         message ||

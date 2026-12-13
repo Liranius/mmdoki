@@ -60,18 +60,34 @@ export function makePmx(texturePath: string, physics = true, chain = false) {
     int(6);
   }
   const names = chain
-    ? ['hip', 'knee', 'ankle', 'footIK', 'spare', 'toe', 'toeIK']
+    ? [
+        'hip',
+        'knee',
+        'ankle',
+        'footIK',
+        'spare',
+        'toe',
+        'toeIK',
+        'shoulder',
+        '左腕',
+        '左腕捩',
+        '左ひじ',
+        '左手捩',
+        '左手首',
+        '左ひじ補',
+      ]
     : ['bone0', 'bone1'];
-  const parents = [-1, 0, 1, -1, -1, 2, 3];
+  const parents = [-1, 0, 1, -1, -1, 2, 3, -1, 7, 8, 9, 10, 11, 8];
   int(names.length);
   for (const [bone, name] of names.entries()) {
     text(name);
     text('');
-    if (chain) floats(bone >= 5 ? 0.5 : 0, 1 - Math.min(bone, 2), 0);
+    if (bone >= 7) floats([-0.5, -0.5, 0, 0.5, 1, 1.5, 0.5][bone - 7]!, 0, 0);
+    else if (chain) floats(bone >= 5 ? 0.5 : 0, 1 - Math.min(bone, 2), 0);
     else floats(bone * 2 - 1, 0, 0);
     write(chain ? parents[bone]! : -1);
     int(bone === 3 ? 1 : bone === 6 ? 2 : 0);
-    write(bone === 3 || bone === 6 ? 0x3e : 0x1e, 0);
+    write(bone >= 7 ? 0x1a : bone === 3 || bone === 6 ? 0x3e : 0x1e, 0);
     floats(0, -1, 0);
     if (bone === 3) {
       write(2); // ankle target

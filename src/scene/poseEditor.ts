@@ -82,7 +82,7 @@ export function createPoseEditor(
           projection,
         );
       const start = unproject(0, 0);
-      const position = pose.offset(id).position;
+      const position = pose.position(id);
       return (dx: number, dy: number) =>
         pose.move(id, unproject(dx, dy).subtract(start), position, gesture);
     },

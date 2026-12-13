@@ -12,6 +12,8 @@ import {
   type MmdWasmRuntime,
 } from 'babylon-mmd/esm/Runtime/Optimized/mmdWasmRuntime';
 
+import { type ArmTarget, captureArm, findArms, solveArm } from './armIk';
+
 export type Axis = 'x' | 'y' | 'z';
 export type Channel = 'rotation' | 'position';
 interface Offset {
@@ -19,6 +21,7 @@ interface Offset {
   angles: Vector3;
   position: Vector3;
   ik?: boolean;
+  arm?: ArmTarget;
 }
 
 // Entries are replaced, never mutated. Snapshots hold only local offsets, not
@@ -43,6 +46,7 @@ export function createPoseLayer(
   runtime: MmdWasmRuntime,
   model: MmdWasmModel,
   metadata: MmdModelMetadata['bones'],
+  bodies: MmdModelMetadata['rigidBodies'],
 ) {
   runtime.evaluationType = MmdWasmRuntimeAnimationEvaluationType.Immediate;
   const bones = model.runtimeBones;
@@ -59,6 +63,16 @@ export function createPoseLayer(
     controls.set(id, id);
     for (const link of bone.ik.links) controls.set(link.target, id);
   }
+  const arms = findArms(metadata, bodies);
+  for (const arm of arms.values()) {
+    if (!captureArm(bones, arm)) {
+      arms.delete(arm.wrist);
+      continue;
+    }
+    for (const id of [arm.upper, arm.elbow, arm.wrist]) controls.set(id, arm.wrist);
+  }
+  const solvedOffsets = new Map<number, Quaternion>();
+  const limited = new Set<number>();
   const joints = bones.flatMap((bone, id) => {
     const rotate = !!(bone.flag & flag.IsRotatable);
     const move = !!(bone.flag & flag.IsMovable);
@@ -72,6 +86,7 @@ export function createPoseLayer(
         visible: !!(bone.flag & flag.IsVisible),
         ik: bone.ikSolverIndex >= 0 && !!metadata[id]?.ik,
         controller: controls.get(id),
+        arm: arms.has(controls.get(id) ?? -1),
         afterPhysics: bone.transformAfterPhysics,
       },
     ];
@@ -83,10 +98,25 @@ export function createPoseLayer(
   const rest = bones.map((bone) => bone.linkedBone.getRestMatrix().getTranslation());
   const offset = (id: number) => edits.get(id) ?? neutral;
   const point = (id: number) => bones[id]!.getWorldTranslationToRef(Vector3.Zero());
+  const position = (id: number) => offset(id).arm?.delta ?? offset(id).position;
+
+  // Keep the original motion separate from the local rotation we would need
+  // if the user released this target and continued editing in FK.
+  function writeSolved(id: number, rotation: Quaternion) {
+    const linked = bones[id]!.linkedBone;
+    const base = linked.rotationQuaternion.multiply(offset(id).rotation.conjugate());
+    solvedOffsets.set(id, base.conjugate().multiply(rotation).normalize());
+    linked.setRotationQuaternion(rotation, Space.LOCAL);
+  }
 
   // Reset last frame's edits even if just removed. A trackless joint must
   // never use its previously edited rotation as the next input.
   function evaluate(source: (() => void) | undefined) {
+    for (const id of solvedOffsets.keys()) {
+      bones[id]!.linkedBone.setRotationQuaternion(neutral.rotation, Space.LOCAL);
+    }
+    solvedOffsets.clear();
+    limited.clear();
     for (const [id, edit] of applied) {
       const bone = bones[id]!;
       bone.linkedBone.position = rest[id]!;
@@ -100,6 +130,17 @@ export function createPoseLayer(
       linked.position = linked.position.add(edit.position);
       linked.setRotationQuaternion(linked.rotationQuaternion.multiply(edit.rotation), Space.LOCAL);
       if (edit.ik !== undefined) model.ikSolverStates[bone.ikSolverIndex] = Number(edit.ik);
+    }
+    // Evaluate after all offsets, including the two twist bones. The solver
+    // only writes local rotations, never a translation on the wrist.
+    for (const [id, arm] of arms) {
+      const target = edits.get(id)?.arm;
+      if (!target) continue;
+      const solution = solveArm(bones, arm, target);
+      if (!solution) continue;
+      if (solution.limited) limited.add(id);
+      writeSolved(arm.upper, solution.upper);
+      writeSolved(arm.elbow, solution.lower);
     }
     applied = edits;
   }
@@ -147,13 +188,18 @@ export function createPoseLayer(
     replace(new Map(edits).set(id, { ...offset(id), ...changes }), gesture);
   }
 
+  function moveTo(id: number, value: Vector3, gesture?: symbol) {
+    const arm = offset(id).arm;
+    update(id, arm ? { arm: { ...arm, delta: value } } : { position: value }, gesture);
+  }
+
   function setAxis(id: number, channel: Channel, axis: Axis, value: number, gesture?: symbol) {
     if (!Number.isFinite(value)) return;
     const edit = offset(id);
     if (channel === 'position') {
-      const position = edit.position.clone();
-      position[axis] = value;
-      update(id, { position }, gesture);
+      const next = position(id).clone();
+      next[axis] = value;
+      moveTo(id, next, gesture);
     } else {
       const angles = edit.angles.clone();
       angles[axis] = value;
@@ -162,10 +208,27 @@ export function createPoseLayer(
   }
 
   function ikEnabled(id: number) {
+    if (arms.has(id)) return !!offset(id).arm;
     return !!model.ikSolverStates[bones[id]!.ikSolverIndex];
   }
 
   function switchIk(id: number) {
+    const arm = arms.get(id);
+    if (arm) {
+      if (!offset(id).arm) {
+        const target = captureArm(bones, arm);
+        if (target) update(id, { arm: target });
+      } else {
+        const next = new Map(edits);
+        next.set(id, { ...offset(id), arm: undefined });
+        for (const joint of [arm.upper, arm.elbow]) {
+          const rotation = solvedOffsets.get(joint);
+          if (rotation) next.set(joint, { ...offset(joint), ...offsetRotation(rotation) });
+        }
+        replace(next);
+      }
+      return;
+    }
     const ik = metadata[id]?.ik;
     if (!ik || !controls.has(id) || bones[id]!.ikSolverIndex < 0) return;
     const enable = !ikEnabled(id);
@@ -220,12 +283,15 @@ export function createPoseLayer(
     joints,
     point,
     offset,
+    position,
+    isLimited: (id: number) => limited.has(id),
     setAxis,
     switchIk,
     ikEnabled,
     move(id: number, worldDelta: Vector3, start: Vector3, gesture: symbol) {
-      const delta = Vector3.TransformNormal(worldDelta, inverseParent(bones[id]!));
-      update(id, { position: start.add(delta) }, gesture);
+      const base = offset(id).arm ? arms.get(id)!.upper : id;
+      const delta = Vector3.TransformNormal(worldDelta, inverseParent(bones[base]!));
+      moveTo(id, start.add(delta), gesture);
     },
     get canUndo() {
       return history.length > 0;

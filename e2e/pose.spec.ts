@@ -116,3 +116,35 @@ test('offline VMD playback, paused edits, failure recovery and returning to the 
   await expect(timeline).toHaveCount(0);
   await expect.poll(x).toBeCloseTo(canvas.width / 2, 0);
 });
+
+test('a wrist handle solves an arm without native IK and preserves FK when released', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 736 });
+  await page.goto('/');
+  const { open, button, bone, center, number, drag } = controls(page);
+  await open();
+  await bone.selectOption('8');
+  await button('转为 IK').click();
+  await expect(bone).toHaveValue('12');
+  await expect(button('移动')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await center()).x).toBeGreaterThan(290);
+  const start = await center();
+  await drag(-48, 30);
+  await expect.poll(async () => (await center()).x).toBeCloseTo(start.x - 48, 0);
+  await expect.poll(async () => (await center()).y).toBeCloseTo(start.y + 30, 0);
+  const moved = await center();
+  await bone.selectOption('10');
+  await expect(page.getByRole('status')).toHaveText('当前关节跟随手腕目标');
+  await button('调整手腕目标').click();
+  await number.fill('1');
+  await number.press('Enter');
+  await expect(page.getByRole('status')).toContainText('超出手臂可达范围');
+  await button('撤销').click();
+  await button('转为 FK').click();
+  await expect(button('移动')).toBeDisabled();
+  await expect.poll(async () => (await center()).x).toBeCloseTo(moved.x, 0);
+  await expect.poll(async () => (await center()).y).toBeCloseTo(moved.y, 0);
+  await button('清除调整').click();
+  await expect.poll(async () => (await center()).x).toBeCloseTo(start.x, 0);
+});
