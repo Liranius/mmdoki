@@ -7,6 +7,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { RegisterPmxLoader } from 'babylon-mmd/esm/Loader/pmxLoader.pure';
 
+import { createDiagnostics, mebibytes } from './diagnostics';
 import { createGem, createGrid } from './geometry';
 import type { ModelFile } from './localFiles';
 import type { loadPmx } from './pmx';
@@ -21,7 +22,8 @@ function createStage(engine: Engine) {
   camera.upperBetaLimit = Math.PI / 2;
   camera.panningSensibility = 0;
   camera.wheelDeltaPercentage = 0.01;
-  camera.pinchDeltaPercentage = 0.005;
+  // Match zoom to the ratio of finger distances, even for short pinches.
+  camera.useNaturalPinchZoom = true;
 
   const light = new HemisphericLight('studio', Vector3.Up(), scene);
   light.groundColor = Color3.White();
@@ -43,7 +45,7 @@ export function createPreviewScene(engine: Engine) {
 type Model = Awaited<ReturnType<typeof loadPmx>>;
 type Stage = ReturnType<typeof createStage> &
   Pick<Model, 'materials'> &
-  Partial<Pick<Model, 'bounds' | 'resetPhysics'>>;
+  Partial<Pick<Model, 'bounds' | 'resetPhysics' | 'modelStats' | 'memory'>>;
 
 function fitRadius({ camera, grid, bounds }: Stage, aspect: number) {
   if (!bounds) return Math.max(6.8, 4.9 / aspect);
@@ -74,6 +76,22 @@ export function mountViewer(canvas: HTMLCanvasElement) {
     let wireframe = false;
     let gridVisible = true;
     let generation = 0;
+    // The single-threaded WASM instance is shared across model replacements.
+    let memory: WebAssembly.Memory | undefined;
+    const diagnostics = createDiagnostics(() => {
+      const heap = (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory;
+      return {
+        viewport: [window.innerWidth, window.innerHeight],
+        buffer: [engine.getRenderWidth(), engine.getRenderHeight()],
+        webGL: engine.webGLVersion,
+        scenes: engine.scenes.length,
+        meshes: active.scene.meshes.length,
+        textures: engine.getLoadedTexturesCache().length,
+        wasmMiB: mebibytes(memory?.buffer.byteLength),
+        jsHeapMiB: mebibytes(heap?.usedJSHeapSize),
+        model: active.modelStats?.() ?? null,
+      };
+    });
     const aspect = () => Math.max(canvas.clientWidth, 1) / Math.max(canvas.clientHeight, 1);
     let radius = fitRadius(active, aspect());
     const reset = () => {
@@ -85,9 +103,11 @@ export function mountViewer(canvas: HTMLCanvasElement) {
       camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
       active.resetPhysics?.();
     };
-    const replace = (next: Stage) => {
+    const replace = (next: Stage, started?: number) => {
       active.scene.dispose();
       active = next;
+      memory = next.memory ?? memory;
+      diagnostics.changed(started);
       active.camera.attachControl(canvas, false);
       active.grid.setEnabled(gridVisible);
       for (const material of active.materials) material.wireframe = wireframe;
@@ -104,15 +124,19 @@ export function mountViewer(canvas: HTMLCanvasElement) {
       radius = nextRadius;
     });
     observer.observe(canvas);
+    document.addEventListener('visibilitychange', diagnostics.interrupt);
     engine.runRenderLoop(() => {
       if (rotating) active.camera.alpha += Math.min(engine.getDeltaTime(), 50) * 0.0007;
       active.scene.render();
+      if (diagnostics.running && !document.hidden) diagnostics.render(performance.now());
     });
 
     return {
       reset,
+      diagnostics,
       async importModel(file: ModelFile, files: readonly ModelFile[]) {
         const request = ++generation;
+        const started = diagnostics.running && !document.hidden ? performance.now() : undefined;
         const { loadPmx } = await import('./pmx');
         if (request !== generation) return;
         // Stage in a separate scene so failed imports never alter the current view.
@@ -120,7 +144,7 @@ export function mountViewer(canvas: HTMLCanvasElement) {
         try {
           const model = await loadPmx(next.scene, file, files);
           if (request !== generation) return;
-          replace({ ...next, ...model });
+          replace({ ...next, ...model }, started);
           return model.info;
         } finally {
           if (active.scene !== next.scene) next.scene.dispose();
@@ -146,6 +170,8 @@ export function mountViewer(canvas: HTMLCanvasElement) {
       },
       dispose() {
         generation++;
+        document.removeEventListener('visibilitychange', diagnostics.interrupt);
+        diagnostics.clear();
         observer.disconnect();
         engine.dispose();
       },

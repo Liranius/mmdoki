@@ -20,13 +20,11 @@ export function createPoseEditor(
   const identity = Matrix.Identity();
   let motionName = '';
 
-  function project(id: number) {
-    return Vector3.Project(
-      pose.point(id),
-      identity,
-      scene.getTransformMatrix(),
-      new Viewport(0, 0, canvas.clientWidth, canvas.clientHeight),
-    );
+  function project(
+    id: number,
+    viewport = new Viewport(0, 0, canvas.clientWidth, canvas.clientHeight),
+  ) {
+    return Vector3.Project(pose.point(id), identity, scene.getTransformMatrix(), viewport);
   }
 
   return {
@@ -57,6 +55,70 @@ export function createPoseEditor(
     removeMotion() {
       pose.setMotion();
       motionName = '';
+    },
+    // Resolve only a short, single-pointer tap. Camera drags and pinches
+    // remain attached to the canvas throughout editing.
+    listenForPick(select: (id: number, time: number) => void, signal: AbortSignal) {
+      let start: PointerEvent | undefined;
+      const moved = (event: PointerEvent) =>
+        !start ||
+        start.pointerId !== event.pointerId ||
+        Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 8;
+      canvas.addEventListener(
+        'pointerdown',
+        (event) => {
+          start = event.isPrimary && event.button === 0 ? event : undefined;
+        },
+        { signal },
+      );
+      canvas.addEventListener(
+        'pointermove',
+        (event) => {
+          if (moved(event)) start = undefined;
+        },
+        { signal },
+      );
+      canvas.addEventListener(
+        'pointercancel',
+        () => {
+          start = undefined;
+        },
+        { signal },
+      );
+      canvas.addEventListener(
+        'pointerup',
+        (event) => {
+          const tap = start && !moved(event) && event.timeStamp - start.timeStamp <= 400;
+          start = undefined;
+          if (!tap) return;
+          const rect = canvas.getBoundingClientRect();
+          const viewport = new Viewport(rect.left, rect.top, rect.width, rect.height);
+          let closest: number | undefined;
+          let distance = 22;
+          let depth = Infinity;
+          for (const joint of pose.joints) {
+            if (!joint.visible) continue;
+            const { x, y, z } = project(joint.id, viewport);
+            if (
+              z <= 0 ||
+              z >= 1 ||
+              x < rect.left ||
+              x > rect.right ||
+              y < rect.top ||
+              y > rect.bottom
+            )
+              continue;
+            const d = Math.hypot(event.clientX - x, event.clientY - y);
+            if (d < distance || (d === distance && z < depth)) {
+              closest = joint.id;
+              distance = d;
+              depth = z;
+            }
+          }
+          if (closest !== undefined) select(closest, event.timeStamp);
+        },
+        { signal },
+      );
     },
     follow(selected: () => number, render: (x: number, y: number, visible: boolean) => void) {
       const observer = scene.onAfterRenderObservable.add(() => {

@@ -5,7 +5,7 @@ import type { Axis, Channel } from './scene/pose';
 import type { PoseEditor, SavedPose } from './scene/poseEditor';
 
 const { editor } = defineProps<{ editor: PoseEditor }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; edit: [time: number] }>();
 const saved = defineModel<SavedPose | undefined>({ required: true });
 const { pose } = editor;
 const groups = [
@@ -90,6 +90,12 @@ function selectJoint(id: number) {
 onMounted(() => {
   selectJoint(joint.value.id);
   selector.value?.focus({ preventScroll: true });
+  editor.listenForPick((id, time) => {
+    if (drag) return;
+    selectJoint(id);
+    message.value = '已选中 ' + (joint.value.name || '#' + id);
+    emit('edit', time);
+  }, selection.signal);
   detach = editor.follow(
     () => joint.value.id,
     (x, y, visible) => {
@@ -145,6 +151,7 @@ function startDrag(event: PointerEvent) {
         move(dx, current.clientY - event.clientY);
         sync();
       } else setValue(begin + dx, gesture);
+      emit('edit', current.timeStamp);
     },
   };
 }
@@ -379,8 +386,8 @@ function removeMotion() {
         (joint.afterPhysics
           ? '物理后变换可能影响此骨骼'
           : moving
-            ? '拖动菱形手柄移动关节'
-            : '左右拖动圆形手柄旋转关节')
+            ? '轻点选择关节，拖动菱形手柄移动'
+            : '轻点选择关节，左右拖动圆形手柄旋转')
       }}
     </p>
   </section>

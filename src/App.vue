@@ -3,6 +3,7 @@ import { nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } fro
 
 import MaterialPanel from './MaterialPanel.vue';
 import ModelImport from './ModelImport.vue';
+import PerformancePanel from './PerformancePanel.vue';
 import PosePanel from './PosePanel.vue';
 import type { ModelInfo } from './scene/pmx';
 import type { SavedPose } from './scene/poseEditor';
@@ -13,6 +14,7 @@ import './pose.css';
 
 const canvas = useTemplateRef('canvas');
 const help = useTemplateRef('help');
+const performancePanel = useTemplateRef('performancePanel');
 const status = ref<'loading' | 'ready' | 'error'>('loading');
 const rotating = ref(false);
 const wireframe = ref(false);
@@ -67,6 +69,7 @@ onUnmounted(() => viewer.value?.dispose());
       <span class="scene-name" :title="model?.name" aria-live="polite">{{
         model?.name ?? '初始场景'
       }}</span>
+      <PerformancePanel v-if="viewer" ref="performancePanel" :monitor="viewer.diagnostics" />
       <button class="help" aria-label="操作说明" @click="help?.showModal()">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="9.25" />
@@ -75,7 +78,11 @@ onUnmounted(() => viewer.value?.dispose());
       </button>
     </header>
 
-    <canvas ref="canvas" aria-label="三维预览" />
+    <canvas
+      ref="canvas"
+      aria-label="三维预览"
+      @pointermove="$event.buttons & 1 && viewer?.diagnostics.input('camera', $event.timeStamp)"
+    />
     <p v-if="status === 'loading'" class="notice" role="status">正在准备场景…</p>
     <div v-else-if="status === 'error'" class="notice" role="alert">
       <p>场景加载失败，请检查浏览器是否支持 WebGL。</p>
@@ -90,6 +97,7 @@ onUnmounted(() => viewer.value?.dispose());
       v-else-if="editing === 'pose' && model"
       v-model="savedPose"
       :editor="model.editor"
+      @edit="viewer?.diagnostics.input('joint', $event)"
       @close="closeEditor"
     />
     <footer v-else-if="viewer">
@@ -193,9 +201,21 @@ onUnmounted(() => viewer.value?.dispose());
         在「材质」中按名称查找并隐藏配件。更换动作会保留隐藏设置，恢复后按当前帧显示。更换模型会清空设置。
       </p>
       <p v-if="model">
-        打开「骨骼」选择关节。左右拖动圆形手柄旋转，拖动菱形手柄移动。清除调整可恢复原动作。暂存仅保留本页最近一次调整，刷新后清除。
+        打开「骨骼」轻点关节或从列表选择。左右拖动圆形手柄旋转，拖动菱形手柄移动。清除调整可恢复原动作。暂存仅保留本页最近一次调整，刷新后清除。
       </p>
-      <form method="dialog"><button class="action">关闭</button></form>
+      <form method="dialog" class="help-actions">
+        <button class="action">关闭</button>
+        <button
+          v-if="viewer"
+          type="button"
+          @click="
+            help?.close();
+            performancePanel?.open();
+          "
+        >
+          性能诊断
+        </button>
+      </form>
     </dialog>
   </main>
 </template>

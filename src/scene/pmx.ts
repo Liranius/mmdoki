@@ -81,7 +81,7 @@ export async function loadPmx(scene: Scene, file: ModelFile, files: readonly Mod
   if (!(root instanceof Mesh) || !MmdMesh.isMmdSkinnedMesh(root)) {
     throw new Error('Invalid PMX root');
   }
-  const { meshes, materials, bones, rigidBodies } = root.metadata;
+  const { meshes, materials, bones, rigidBodies, joints } = root.metadata;
   const bounds = meshBounds(meshes);
   // A different model can reuse every joint name. Only match exact PMX data.
   const modelKey = crypto.subtle
@@ -119,5 +119,20 @@ export async function loadPmx(scene: Scene, file: ModelFile, files: readonly Mod
       },
     })),
   };
-  return { bounds, materials, info, resetPhysics };
+  function modelStats() {
+    return {
+      runtime: 'SPR',
+      triangles: meshes.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0),
+      bones: bones.length,
+      rigidBodies: info.rigidBodies,
+      joints: joints.length,
+      selfJoints: joints.filter(
+        ({ rigidbodyIndexA: a, rigidbodyIndexB: b }) => a === b && a >= 0 && a < rigidBodies.length,
+      ).length,
+      materials: materials.length,
+      playing: info.editor.pose.playing,
+      motionFrames: info.editor.pose.duration,
+    };
+  }
+  return { bounds, materials, info, resetPhysics, modelStats, memory: wasm.memory };
 }

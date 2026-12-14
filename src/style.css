@@ -100,6 +100,26 @@ button:focus-visible {
   color: var(--muted);
 }
 
+.help-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+@media (width <= 375px) {
+  header:has(.fps) .scene-name {
+    display: none;
+  }
+}
+
+@media (height <= 560px) and (orientation: landscape) {
+  .editing header:has(.fps) .scene-name {
+    display: none;
+  }
+}
+
 svg {
   width: 23px;
   height: 23px;
@@ -363,6 +383,10 @@ dialog p {
   padding: 0 28px;
   color: var(--ink);
   font-weight: 650;
+}
+
+.help-actions .action {
+  margin: 0;
 }
 
 @media (height <= 560px) and (orientation: landscape) {
