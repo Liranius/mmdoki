@@ -3,19 +3,42 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>MMDoki · 手机竖屏设计稿</title>
+    <title>MMDoki · 移动端设计稿</title>
     <link rel="icon" href="../../../public/mmdoki-icon-violet.svg" />
     <link rel="stylesheet" href="../mmdoki-theme.css" />
     <link rel="stylesheet" href="portrait.css" />
+    <link rel="stylesheet" href="workspaces.css" />
+    <link rel="stylesheet" href="../phone-landscape/landscape.css" />
+    <link rel="stylesheet" href="../tablet/tablet.css" />
+    <script src="../visuals.js" defer></script>
     <script src="boards.js" defer></script>
   </head>
   <body>
     <header class="review">
       <div>
-        <h1>手机竖屏设计稿</h1>
-        <p>MMDoki · P1-00　/　静态示例，切换画板上方的状态查看不同画面。</p>
+        <h1>MMDoki · 移动端设计稿</h1>
+        <p>P1-00　/　静态画面　·　<a href="../prototype/index.html">试用交互原型</a></p>
       </div>
       <div class="controls">
+        <label
+          >设备<select id="device">
+            <option value="phone">手机</option>
+            <option value="tablet">平板</option>
+          </select></label
+        >
+        <label
+          >画板<select id="collection">
+            <option value="start">首页 · 模型库 · 鉴赏</option>
+            <option value="edit" selected>姿势 · 动作 · 舞台 · 设置</option>
+          </select></label
+        >
+        <label hidden>画板<select id="screen"></select></label>
+        <label
+          >方向<select id="orientation">
+            <option value="portrait">竖屏</option>
+            <option value="landscape">横屏</option>
+          </select></label
+        >
         <label
           >尺寸<select id="size">
             <option>320 × 640</option>
@@ -32,6 +55,7 @@
           </select></label
         >
         <button type="button" id="reset">还原主稿</button>
+        <label hidden><input type="checkbox" id="fit" checked />适合窗口</label>
       </div>
     </header>
     <main class="boards"></main>

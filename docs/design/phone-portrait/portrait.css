@@ -1,4 +1,4 @@
-/* The review controls surround three independent, non-interactive compositions. */
+/* The review controls surround independent, non-interactive compositions. */
 :root {
   color-scheme: light;
   font:
@@ -41,7 +41,7 @@ body {
 }
 
 .review {
-  max-width: 1338px;
+  max-width: 1500px;
   margin: auto auto 22px;
   justify-content: space-between;
 }
@@ -50,14 +50,24 @@ body {
   font-size: 22px;
 }
 
+.review a {
+  color: inherit;
+}
+
 .review p {
   font-size: 13px;
   margin-top: 5px;
   color: light-dark(#655f78, #c2bbd9);
 }
 
-.controls {
-  gap: 16px;
+.review label[hidden] {
+  display: none;
+}
+
+.controls input {
+  width: 18px;
+  height: 18px;
+  accent-color: #6140ce;
 }
 
 .controls > label {

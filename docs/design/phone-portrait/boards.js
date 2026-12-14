@@ -1,52 +1,22 @@
-/* global document */
+/* global document, window */
 // Static artboards only. No runtime imports, model files or persistent storage.
-const glyphs = {
-  home: '<path d="M3 10.4 12 3l9 7.4V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
-  back: '<path d="m14.5 5-7 7 7 7"/>',
-  next: '<path d="m9 5 7 7-7 7"/>',
-  arrow: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
-  down: '<path d="m5 9 7 7 7-7"/>',
-  moon: '<path d="M20.7 13.6A9 9 0 0 1 10.4 3.3a9 9 0 1 0 10.3 10.3Z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
-  settings:
-    '<path d="m9 4 1-2h4l1 2 2.3 1.4 2.2.1 2 3.5-1.2 2v2l1.2 2-2 3.5-2.2.1L15 20l-1 2h-4l-1-2-2.3-1.4-2.2-.1-2-3.5 1.2-2v-2L2.5 9l2-3.5 2.2-.1z"/><circle cx="12" cy="12" r="3.5"/>',
-  expand:
-    '<path d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4m-6 0H5a2 2 0 0 1-2-2v-4"/>',
-  collapse: '<path d="M9 3v6H3m12-6v6h6M3 15h6v6m12-6h-6v6"/>',
-  center:
-    '<circle cx="12" cy="12" r="7.7"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
-  close: '<path d="m6 6 12 12M6 18 18 6"/>',
-  plus: '<path d="M12 4v16M4 12h16"/>',
-  search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
-  history: '<path d="M3 4v6h6M3 10a9 9 0 1 1 1.1 7m7.9-10v5l3.5 2"/>',
-  sort: '<path d="M4 7h10M4 12h7M4 17h4m10-13v16m-3.3-3.3L18 20l3.3-3.3"/>',
-  more: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>',
-  cube: '<path d="M12 2 21 7v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/>',
-  wire: '<path d="M12 2 21 7v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M3 17l9-5 9 5M12 2v10"/>',
-  pose: '<circle cx="12" cy="4" r="2" fill="currentColor" stroke="none"/><path d="M3 7.3 12 10l9-2.7M12 10v4l-5 7m5-7 5 7" stroke-width="2.5"/>',
-  film: '<path d="m2.4 6.1 18-3.5.8 4-18 3.5zM3.2 10v9.3A1.7 1.7 0 0 0 5 21h14a1.7 1.7 0 0 0 1.7-1.7V10zM6.5 5.3l3 3.5M13 4l3 3.6"/>',
-  paint:
-    '<path d="M12 21.4a9.4 9.4 0 1 1 9.4-9.4 3 3 0 0 1-3.3 3.1h-2.5a2 2 0 0 0-1.6 3c1.2 2.1.1 3.3-2 3.3Z"/><g fill="currentColor" stroke="none"><circle cx="7" cy="12" r="1.5"/><circle cx="10" cy="7.5" r="1.5"/><circle cx="15.8" cy="8" r="1.5"/></g>',
-  layers: '<path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
-  spin: '<path d="M6 7a8 8 0 1 1-1.5 8M2 4v6h6"/><path d="m10.5 9 5 3-5 3Z" fill="currentColor" stroke-width="1.1"/>',
-  tick: '<path d="m5 12 4.8 4.8L19 7" stroke-width="2.6"/>',
-  folder:
-    '<path d="M2.4 7a2 2 0 0 1 2-2h5l2.3 2.5h7.9a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4.4a2 2 0 0 1-2-2z"/><path d="M9 14h6m-3-3v6"/>',
-  files: '<path d="M8 3h9l4 4v10H8zM4 7v14h13M16 3v5h5"/>',
-  zip: '<path d="M5 2h10l4 4v16H5zM10 2v2h2v2h-2v2h2v2h-2v2m0 3h3v3h-3z"/>',
-  eye: '<path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/>',
-  hide: '<path d="m3 3 18 18M9 5q7-2 13 7l-3 4M6 7l-4 5q6 9 13 7"/>',
-  alert:
-    '<path d="M10.4 4a1.8 1.8 0 0 1 3.2 0L22 19a1 1 0 0 1-.9 1.5H2.9A1 1 0 0 1 2 19zM12 9v4m0 3v.2"/>',
-  refresh: '<path d="M21 4v6h-6m6 0a9 9 0 1 0-.7 6"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/>',
-  remove: '<path d="M3 6h18M9 6V3h6v3M5 7l1 14h12l1-14M10 10v7m4-7v7"/>',
-  sparkle:
-    '<path fill="#fec204" stroke="#241148" stroke-width="1.5" d="M10 2c1.5 6 2 7 8 8-6 1.4-6.8 2-8 8-1.4-6-2-6.6-8-8 6-1 6.6-2 8-8Z"/><path d="M19 14v7m-3.5-3.5h7" stroke-width="1.8"/>',
-};
-function icon(name, size = 22) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name]}</svg>`;
-}
+const {
+  icon,
+  art,
+  brand,
+  avatar,
+  chevron,
+  check,
+  stars,
+  platform,
+  jewel,
+  toggle,
+  still,
+  timeRuler,
+  scenery,
+  floorGrid,
+  settingRow,
+} = window.MmdokiDesign;
 const models = [
   ['星野铃', '28.6', '刚刚'],
   ['樱庭桃', '42.1', '昨天'],
@@ -56,44 +26,16 @@ const models = [
   ['白夜凛', '46.2', '上周'],
   ['夕川枫', '25.4', '上周'],
 ];
-const art = '<img class="rin" alt="" src="rin.png">';
-const brand = '<img class="wordmark" alt="MMDoki" src="../../../public/mmdoki-wordmark.svg">';
-const avatar = (i, badge = '') =>
-  `<span class="avatar face-${i}">${i === 0 ? art : ''}${badge}</span>`;
 const bubble = (name) => `<span class="mdk-btn mdk-btn-float">${icon(name)}</span>`;
 const action = (label, name, main = false) =>
   `<span class="mdk-btn ${main ? 'mdk-btn-main' : ''}">${name ? icon(name, 19) : ''}${label}</span>`;
-const chevron = icon('next', 16);
-const check = `<span class="check">${icon('tick', 14)}</span>`;
-function stars() {
-  return `<div class="sky">
-    <i class="orbit"></i><i class="orbit cross"></i>
-    <svg viewBox="0 0 390 420" preserveAspectRatio="none" fill="white" aria-hidden="true">
-      <path d="M63 58Q65 70 76 72Q65 74 63 86Q61 74 50 72Q61 70 63 58" fill="#ffd02f" stroke="#6032c2" stroke-width="2.3"/>
-      <path d="M327 108Q329 123 342 125Q329 127 327 142Q324 127 312 125Q324 123 327 108M37 247Q38 256 47 258Q38 260 37 269Q35 260 27 258Q35 256 37 247"/>
-      <path d="M314 289Q315 299 324 300Q315 302 314 312Q312 302 304 300Q312 299 314 289" fill="#ffcf26" stroke="#6b3fd0" stroke-width="2"/>
-      <g stroke="#fff" stroke-width="2"><circle cx="45" cy="135" r="4.5" fill="#02dfcd"/><circle cx="306" cy="63" r="3.5" fill="#af65ff"/><circle cx="352" cy="238" r="4" fill="#ff60ac"/></g>
-    </svg></div>`;
-}
-const platform = '<div class="platform"></div>';
-function jewel() {
-  return `<svg class="jewel" viewBox="0 0 200 190" aria-hidden="true">
-  <path d="m100 171-78-76-7-36 20-29 40-5 25 19 25-19 40 5 20 29-7 36z" fill="#9576ff"/>
-  <path d="M100 171 22 95 70 99Z" fill="#473bdc"/><path d="M100 171 70 99 138 99Z" fill="#8563ff"/>
-  <path d="M100 171 138 99 178 95Z" fill="#329dfd"/>
-  <path d="M15 59 22 95 70 99 47 58Z" fill="#9772ff"/><path d="M15 59 35 30 75 25 47 58Z" fill="#d4adff"/>
-  <path d="M47 58 75 25 100 44 70 99Z" fill="#ef97ed"/><path d="M70 99 100 44 138 99Z" fill="#af91ff"/>
-  <path d="m100 44 25-19 27 31-14 43Z" fill="#cda2ff"/><path d="M125 25 165 30 185 59 152 56Z" fill="#f7c1ff"/>
-  <path d="M152 56 185 59 178 95 138 99Z" fill="#75deff"/>
-  <path d="m29 60 11-20 26-8" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
-  <path d="M139 60q2 17 18 19-16 2-18 18-2-16-18-18 16-2 18-19" fill="white"/></svg>`;
-}
 function row(i) {
   const [name, size, when] = models[i];
   return `<div class="line-item">${avatar(i)}<div class="item-label"><strong>${name}</strong><small>PMX　·　${size} MB</small></div><small>${when}</small>${chevron}</div>`;
 }
-function header(dark, viewer = false) {
-  return `<div class="top">${viewer ? bubble('home') : ''}${brand}<span class="space"></span>${bubble(dark ? 'sun' : 'moon')}${bubble(viewer ? 'expand' : 'settings')}</div>`;
+function header(dark, viewer = false, recording = false) {
+  const identity = recording ? `<div class="fps">${icon('pulse', 16)}60 FPS</div>` : brand;
+  return `<div class="top">${viewer ? bubble('home') : ''}${identity}<span class="space"></span>${bubble(dark ? 'sun' : 'moon')}${bubble(viewer ? 'expand' : 'settings')}</div>`;
 }
 function sheet(title, content) {
   return `<div class="veil"><div class="mdk-sheet pop"><div class="sheet-title"><h3>${title}</h3>${icon('close')}</div>${content}</div></div>`;
@@ -141,7 +83,7 @@ function home(state, dark) {
         <div>${icon('layers', 27)}<span>模型库</span>${chevron}</div>
       </div>
       <div class="section-title">${icon('history', 21)}<h3>最近使用</h3><span class="space"></span><small>查看全部 ${chevron}</small></div>
-      ${[1, 2, 3].map(row).join('')}`
+      ${(tablet() ? [1, 2, 3, 4, 5] : [1, 2, 3]).map(row).join('')}`
     }
     </div>
     ${modal}
@@ -209,6 +151,22 @@ function library(state) {
     ${modal}
   </div>`;
 }
+function quickMaterials() {
+  const rows = ['耳饰', '外套', '发饰']
+    .map(
+      (name, i) => `<div class="material">
+    <span class="swatch"></span><strong>${name}</strong><span class="space"></span>${icon(i ? 'eye' : 'hide', 18)}${i ? '显示中' : '已隐藏'}
+  </div>`,
+    )
+    .join('');
+  return `<div class="quick"><div class="sheet-title">${icon('layers', 20)}<h3>材质与配件</h3><span class="space"></span><span class="text-button">查看全部 ${chevron}</span></div>${rows}</div>`;
+}
+
+function poseStorage() {
+  return `<div class="pose-storage">
+    ${action('暂存姿势', 'save')}${action('恢复姿势', 'history')}
+  </div>`;
+}
 function tools(state) {
   if (state === 'materials')
     return `<div class="mdk-sheet tools materials"><div class="grip"></div>
@@ -218,7 +176,7 @@ function tools(state) {
     </div>`;
   return `<div class="mdk-sheet tools ${state === 'fold' ? 'fold' : ''}">
     <div class="grip"></div>
-    <div class="sheet-title">${icon('sparkle', 23)}<h3>取景</h3>${icon('down', 16)}<span class="space"></span>${state === 'fold' ? '' : `<span class="text-button">${icon('layers', 18)}材质与配件 ${chevron}</span>`}</div>
+    <div class="sheet-title">${icon('sparkle', 23)}<h3>取景</h3>${icon('down', 16)}<span class="space"></span>${state === 'fold' || tablet() ? '' : `<span class="text-button">${icon('layers', 18)}材质与配件 ${chevron}</span>`}</div>
     ${
       state === 'fold'
         ? ''
@@ -230,7 +188,7 @@ function tools(state) {
       })
       .join('')}
     </div>
-    <div class="switches"><div>${icon('spin', 19)}自转<span></span></div><i></i><div>${icon('wire', 19)}线框<span></span></div></div>`
+    <div class="switches"><div>${icon('spin', 19)}自转<span></span></div><i></i><div>${icon('wire', 19)}线框<span></span></div></div>${tablet() ? quickMaterials() : ''}`
     }
     </div>`;
 }
@@ -250,26 +208,301 @@ function viewer(state, dark) {
               ? `<div class="saved">${icon('tick', 18)}已加入模型库</div>`
               : option('layers', '加入模型库', '当前仅本次打开'))
       }
-    ${option('cube', '切换模型') + option('folder', '导入模型') + option('close', '关闭模型')}`,
+    <div class="model-actions">${option('cube', '切换模型') + option('folder', '导入模型') + option('close', '关闭模型')}</div>`,
     );
-  return `<div class="viewer mdk-stage" data-view="${state}">
-    <div class="stage">${stars()}${platform}<div class="framing">${art}</div>
-    ${focus ? `<div class="top"><span class="space"></span>${bubble('collapse')}</div>` : header(dark, true)}
-    <div class="stage-bottom">${focus ? '' : `<div class="nameplate"><div class="item-label"><strong>星野铃</strong><small>${missing ? '缺少 2 张贴图' : state === 'details' ? '仅本次' : 'PMX'}</small></div>${icon('down', 16)}</div>`}
+  return workspace('cube', state, dark, focus ? '' : tools(state), {
+    modal,
+    subtitle: missing ? '缺少 2 张贴图' : state === 'details' ? '仅本次' : 'PMX',
+  });
+}
+
+function workspace(
+  active,
+  state,
+  dark,
+  panel,
+  {
+    figure = art,
+    backdrop = 'soda',
+    grid = false,
+    overlay = '',
+    modal = '',
+    subtitle = 'PMX',
+  } = {},
+) {
+  const focus = state === 'focus';
+  const tabs = [
+    ['cube', '鉴赏'],
+    ['pose', '姿势'],
+    ['film', '动作'],
+    ['paint', '舞台'],
+  ];
+  const nav = tabs
+    .map(
+      ([key, title]) =>
+        `<div class="mdk-nav-item" ${key === active ? 'aria-current="page"' : ''}><span>${icon(key, 21)}</span>${title}</div>`,
+    )
+    .join('');
+  return `<div class="viewer mdk-stage ${backdrop}" data-view="${state}" data-area="${active}">
+    <div class="stage">${scenery(backdrop)}${grid ? floorGrid() : ''}<div class="framing">${figure}</div>
+    ${focus ? `<div class="top"><span class="space"></span>${bubble('collapse')}</div>` : header(dark, true, state === 'studio-live')}
+    ${overlay}
+    <div class="stage-bottom">${focus ? '' : `<div class="nameplate"><div class="item-label"><strong>星野铃</strong><small>${subtitle}</small></div>${icon('down', 16)}</div>`}
     <span class="space"></span>${bubble('center')}</div>
     </div>
-    ${
-      focus
-        ? ''
-        : tools(state) +
-          `<div class="mdk-nav">
-    ${['鉴赏', '姿势', '动作', '舞台'].map((t, i) => `<div class="mdk-nav-item" ${i === 0 ? 'aria-current="page"' : ''}><span>${icon(['cube', 'pose', 'film', 'paint'][i], 21)}</span>${t}</div>`).join('')}
-    </div>`
-    }
+    ${focus ? '' : panel + `<div class="mdk-nav">${nav}</div>`}
     ${modal}
   </div>`;
 }
 
+function toolPanel(symbol, title, right, content) {
+  return `<div class="mdk-sheet tools">
+    <div class="grip"></div>
+    <div class="sheet-title">${icon(symbol)}<h3>${title}</h3>${icon('down', 16)}<span class="space"></span>${right}</div>
+    ${content}</div>`;
+}
+
+function choice(visual, label, selected) {
+  return `<div class="mdk-choice" aria-pressed="${selected}">${visual}${selected ? check : ''}${label}</div>`;
+}
+
+function pose(state, dark) {
+  const poses = [
+    ['peace', '比耶'],
+    ['heart', '比心'],
+    ['leap', '跃动'],
+  ];
+  if (!poses.some(([key]) => key === state)) return bones(state, dark);
+  const favorite = state === 'heart';
+  const edit = `<span class="text-button">${icon('joints', 19)}骨骼编辑 ${chevron}</span>`;
+  const panel = toolPanel(
+    'sparkle',
+    '姿势',
+    edit,
+    `
+    <div class="cameras presets">${poses.map(([id, name], i) => choice(`<span class="crop crop-${i}">${still(id)}</span>`, name, state === id)).join('')}</div>
+    <div class="favorite"><span class="mdk-btn mdk-btn-love" aria-pressed="${favorite}">${icon('heart', 18)}${favorite ? '已收藏' : '收藏姿势'}</span></div>${tablet() ? poseStorage() : ''}`,
+  );
+  return workspace('pose', state, dark, panel, { figure: still(state) });
+}
+
+function jointEditor(ik, value, percent) {
+  const axes = ['X', 'Y', 'Z']
+    .map((axis, i) => {
+      const chosen = i === (ik ? 0 : 2);
+      return `<div class="axis-control ${chosen ? 'selected' : ''}">
+      <b>${axis}</b><div class="adjust">${icon('minus', 18)}<i style="--value:${chosen ? percent : 50}%"></i>${icon('plus', 18)}</div>
+      <span class="numeric">${chosen ? value : ik ? '0.00' : '0°'}</span>
+    </div>`;
+    })
+    .join('');
+  const joints = ['左臂', '左肘', '左腕', '左足ＩＫ']
+    .map(
+      (
+        name,
+        i,
+      ) => `<div class="joint-item ${i === 2 ? 'selected' : ''}">${icon(i === 3 ? 'move' : 'joints', 18)}${name}
+    <span class="space"></span>${i === 2 ? icon('tick', 18) : ''}</div>`,
+    )
+    .join('');
+  return `<div class="joint-editor">
+    <div class="joint-list">
+      <div class="lookup">${icon('search', 18)}搜索关节</div>${joints}
+    </div>
+    <div class="axis-panel">
+      <div class="bone-row">
+        <span class="bone-picker">左腕 ${icon('down', 16)}</span><span class="space"></span>
+        <div class="segment"><b class="${ik ? '' : 'active'}">FK</b><b class="${ik ? 'active' : ''}">IK</b></div>
+      </div>
+      <div class="quantity"><strong>${ik ? '目标位移' : '局部旋转'}</strong><small>${ik ? '模型单位' : '角度'}</small></div>${axes}
+    </div>
+  </div>
+  <div class="edit-actions">${poseStorage()}<span class="text-button">${icon('refresh', 17)}清除调整</span></div>`;
+}
+
+function bones(state, dark) {
+  const ik = state === 'ik';
+  const undone = state === 'undo';
+  const value = ik ? '−0.60' : undone ? '0°' : '+18°';
+  const percent = ik ? 35 : undone ? 50 : 60;
+  const figure = `<div class="rig">${art}
+    <svg class="chain" viewBox="0 0 1024 1536" fill="none" stroke="white" stroke-width="6">
+      <path d="M625 337 756 482 670 580 873 580" stroke="#33236c" stroke-width="12" />
+      <path d="M625 337 756 482 670 580 873 580"/>
+      <g fill="#6743d8"><circle cx="625" cy="337" r="15"/><circle cx="756" cy="482" r="15"/><circle cx="670" cy="580" r="21"/></g>
+    </svg>
+    <span class="handle ${ik ? 'diamond' : ''}">${icon(ik ? 'move' : 'refresh', 24)}</span>
+    </div>`;
+  const panel = `<div class="mdk-sheet tools bones"><div class="grip"></div>
+    <div class="sheet-title">${icon('joints')}<h3>骨骼编辑</h3>${icon('down', 16)}<span class="space"></span><span class="text-button">${icon('undo', 17)}撤销</span><span class="text-button finish">完成</span></div>
+    ${
+      tablet()
+        ? jointEditor(ik, value, percent)
+        : `<div class="bone-row">
+      <span class="bone-picker">左腕 ${icon('down', 16)}</span>
+      <div class="segment"><b class="${ik ? '' : 'active'}">FK</b><b class="${ik ? 'active' : ''}">IK</b></div>
+      <span class="more">${icon('more')}</span>
+    </div>
+    <div class="axis-row"><strong>${ik ? '目标位移' : '局部旋转'}</strong><div class="axes">${['X', 'Y', 'Z'].map((axis) => `<b class="${axis === (ik ? 'X' : 'Z') ? 'active' : ''}">${axis}</b>`).join('')}</div><span class="numeric">${value}</span></div>
+    <div class="adjust">${icon('minus', 18)}<i style="--value:${percent}%"></i>${icon('plus', 18)}</div>`
+    }
+  </div>`;
+  let modal = '';
+  if (state === 'joint')
+    modal = sheet(
+      '选择关节',
+      `<div class="lookup">${icon('search', 18)}搜索关节</div>${option('joints', '左臂') + option('joints', '左肘') + option('tick', '左腕', '当前关节 · 支持手臂 IK') + option('move', '左足ＩＫ', '原生 IK 控制器')}`,
+    );
+  if (state === 'stash')
+    modal = sheet(
+      '姿势调整',
+      option('save', '暂存姿势', '保留骨骼调整和 IK 设置，刷新后清除') +
+        option('history', '恢复姿势', '恢复同一模型上次暂存的调整') +
+        option('refresh', '清除调整', '回到当前帧的原动作'),
+    );
+  return workspace('pose', state, dark, panel, {
+    figure,
+    modal,
+    overlay: `<div class="mini-play">${icon('play', 16)}00:00</div>`,
+  });
+}
+function motion(state, dark) {
+  const playing = state === 'playing' || state === 'focus';
+  const empty = state === 'empty';
+  const end = state === 'end';
+  const seek = state === 'seek';
+  const seconds = empty || state === 'start' ? 0 : end ? 45 : seek || state === 'paused' ? 30 : 18;
+  const playhead = (seconds / 45) * 100;
+  const time = '00:' + String(seconds).padStart(2, '0');
+  const markers = [4, 12, 25, 51, 59, 76, 90]
+    .filter((p) => Math.abs(p - playhead) > (seek ? 10 : 8))
+    .map((p) => `<i style="left:${p}%"></i>`)
+    .join('');
+  const file = empty ? '' : `<span class="clip">春日舞步.vmd ${icon('more', 20)}</span>`;
+  const timeline = `<div class="timeline" style="--value:${playhead}%">
+    <b>${time}</b><span class="track">${empty ? '' : (tablet() ? timeRuler() : '') + markers + '<span class="knob"></span>'}</span>
+    <span>${empty ? '--:--' : '00:45'}</span>
+  </div>`;
+  const control = `<span aria-pressed="${playing}" class="mdk-btn transport ${playing ? 'mdk-btn-live' : 'mdk-btn-main'}">${icon(playing ? 'pause' : end ? 'refresh' : 'play', 26)}</span>`;
+  const status = empty
+    ? '选择动作文件后即可播放'
+    : playing
+      ? '播放中'
+      : end
+        ? '重播'
+        : seek
+          ? '定位中'
+          : '已暂停';
+  const panel = toolPanel(
+    'film',
+    '动作',
+    file,
+    `
+    <div class="motion-info">
+      <span class="status ${playing ? 'live' : ''}">${playing ? '<i></i>' : ''}${status}</span>
+      <span class="space"></span>${empty ? '' : `<small>第 ${seconds * 30} 帧</small>`}
+    </div>
+    ${timeline}
+    <div class="transport-row">
+      ${empty ? control + action('载入 VMD', 'folder', true) : `<span class="restart">${icon('start', 20)}回到开头</span>${control}<span class="speed">1× ${icon('down', 16)}</span>`}
+    </div>`,
+  );
+  let modal = '';
+  if (state === 'speed')
+    modal = sheet(
+      '播放速度',
+      `<div class="rates">${['0.5×', '1×', '1.5×', '2×'].map((rate, i) => `<b class="${i === 1 ? 'active' : ''}">${rate}</b>`).join('')}</div>`,
+    );
+  if (state === 'file')
+    modal = sheet(
+      '春日舞步.vmd',
+      option('folder', '更换动作') + option('remove', '移除动作', '保留手动隐藏的材质'),
+    );
+  if (state === 'error')
+    modal = sheet(
+      '无法载入动作',
+      `<p>「夜风.vmd」没有匹配的骨骼或表情。已保留「春日舞步」和当前姿势调整。</p><div class="pair">${action('返回') + action('重新选择', 'folder', true)}</div>`,
+    );
+  return workspace('film', state, dark, panel, {
+    figure: still(seconds === 0 || end ? 'peace' : seconds === 30 ? 'heart' : 'leap'),
+    modal,
+  });
+}
+
+function stage(state, dark) {
+  const [backdrop, layer] = state.split('-');
+  const live = layer === 'live';
+  const choices = [
+    ['soda', '心动汽水'],
+    ['peach', '蜜桃夕照'],
+    ['studio', '素色影棚'],
+  ];
+  const panel = toolPanel(
+    'paint',
+    '背景',
+    '',
+    `
+    <div class="cameras">${choices.map(([id, label]) => choice(`<span class="crop sample ${id}">${scenery(id)}</span>`, label, id === backdrop)).join('')}</div>
+    <div class="grid-toggle">${icon('grid', 20)}地面网格<span class="space"></span>${toggle(layer === 'grid')}</div>`,
+  );
+  return workspace('paint', state, dark, panel, {
+    backdrop,
+    grid: layer === 'grid',
+    overlay: live ? `<div class="mini-play">${icon('pause', 16)}00:18</div>` : '',
+    figure: live ? still('leap') : art,
+  });
+}
+function settings(state, dark) {
+  const follow = state !== 'manual';
+  const recording = state === 'report';
+  const report = recording || state === 'diagnostics';
+  const help = state === 'help';
+  const title = report ? '性能诊断' : help ? '操作说明' : '设置';
+  const top = `<div class="top">${bubble('back')}<h2>${title}</h2></div>`;
+  let content;
+  if (help) {
+    content = `<h3>画布手势</h3><div class="group">
+      ${settingRow('refresh', '单指拖动', '环绕模型查看。', '')}
+      ${settingRow('pinch', '双指捏合', '拉近或拉远镜头。', '')}
+      ${settingRow('joints', '轻点关节', '先打开「姿势 → 骨骼编辑」。重叠的关节可从列表选择。', '')}
+      ${settingRow('move', '拖动手柄', '圆形左右拖动旋转，菱形沿屏幕平面移动。', '')}
+      </div>
+      <h3>本地文件</h3><div class="group">
+      ${settingRow('zip', '导入模型', '在首页选择 ZIP 模型包，或一起选择 PMX 和贴图。', '')}
+      ${settingRow('film', '播放动作', '打开模型后，在「动作」中载入 VMD。', '')}</div>`;
+  } else if (report) {
+    content = `<div class="group">
+      ${settingRow('pulse', recording ? '正在记录' : '本页记录', recording ? '可点画布上的帧率查看报告。' : '开启后记录帧率、输入延迟与资源数量。', '')}
+      <div class="report-body">
+      ${
+        recording
+          ? `<div class="metrics"><div><small>帧率</small><strong>60 <small>FPS</small></strong></div><div><small>输入延迟</small><strong>12 <small>ms</small></strong></div></div>
+      ${option('layers', '场景记录', '3 条记录')}${action('保存报告', 'download', true) + action('结束并清空')}`
+          : action('开始记录', 'pulse', true)
+      }
+      </div></div>
+      <p class="notice">刷新后清空记录。报告仅保存在本机，不含文件名、路径或素材。</p>`;
+  } else {
+    const picked = follow ? 'system' : dark ? 'night' : 'day';
+    const themes = [
+      ['system', '跟随系统'],
+      ['day', '浅色'],
+      ['night', '深色'],
+    ];
+    content = `<h3>外观</h3>
+      <div class="group">
+        <div class="cameras themes">${themes.map(([key, label]) => choice(`<span class="crop theme-preview ${key}"><i></i><i></i></span>`, label, key === picked)).join('')}</div>
+        ${settingRow('fast', '减少动态效果', '减少界面动效，模型播放不受影响', toggle(state === 'reduce'))}
+      </div>
+      <h3>帮助与诊断</h3>
+      <div class="group">
+        ${settingRow('book', '操作说明', '导入文件、画布手势与骨骼编辑')}
+        ${settingRow('pulse', '性能诊断', '帧率、延迟与资源记录', `<small>未开启</small>${chevron}`)}
+      </div>
+      <div class="local-mark">${brand}<small>${icon('shield', 15)}模型与动作仅在本机处理</small></div>`;
+  }
+  return `<div class="library preferences" data-state="${state}">${top}<div class="preferences-body">${content}</div></div>`;
+}
 const views = [
   [
     '首页',
@@ -314,11 +547,83 @@ const views = [
       missing: '缺少贴图',
     },
   ],
+  [
+    '姿势',
+    pose,
+    {
+      heart: '比心 · 已收藏',
+      peace: '比耶',
+      leap: '跃动',
+      fk: '骨骼 · FK 旋转',
+      ik: '骨骼 · IK 移动',
+      undo: '撤销后',
+      joint: '选择关节',
+      stash: '暂存与恢复',
+    },
+  ],
+  [
+    '动作',
+    motion,
+    {
+      playing: '播放中',
+      start: '已载入 · 起点',
+      empty: '未载入',
+      paused: '暂停',
+      seek: '拖动定位',
+      end: '播放结束',
+      speed: '倍速',
+      file: '更换与移除',
+      error: '载入失败',
+      focus: '播放中 · 专注',
+    },
+  ],
+  [
+    '舞台',
+    stage,
+    {
+      peach: '蜜桃夕照',
+      'peach-grid': '蜜桃夕照 · 网格',
+      soda: '心动汽水',
+      'soda-grid': '心动汽水 · 网格',
+      studio: '素色影棚',
+      'studio-grid': '素色影棚 · 网格',
+      'studio-live': '播放与性能诊断',
+    },
+  ],
+  [
+    '设置',
+    settings,
+    {
+      system: '跟随系统',
+      manual: '手动主题',
+      reduce: '减少动态效果',
+      help: '操作说明',
+      diagnostics: '性能诊断',
+      report: '本页报告',
+    },
+  ],
 ];
 const boards = document.querySelector('.boards');
 const size = document.querySelector('#size');
+const device = document.querySelector('#device');
+const single = document.querySelector('#screen');
+const fitWindow = document.querySelector('#fit');
+const tablet = () => device.value === 'tablet';
+const orientation = document.querySelector('#orientation');
+const portraitSizes = Array.from(size.options, (option) => option.text.split(' × '));
+const tabletSizes = [
+  [600, 960],
+  [768, 1024],
+  [800, 1280],
+  [834, 1194],
+  [1024, 1366],
+];
 const appearance = document.querySelector('#appearance');
+const collection = document.querySelector('#collection');
 const panels = views.map(([name, render, states], i) => {
+  const option = document.createElement('option');
+  option.textContent = name;
+  single.append(option);
   const panel = document.createElement('section');
   panel.innerHTML = `<label><b>0${i + 1}　${name}</b>
   <select aria-label="${name}状态">${Object.entries(states)
@@ -333,23 +638,75 @@ const panels = views.map(([name, render, states], i) => {
     phone.dataset.theme = appearance.value;
     phone.innerHTML = render(select.value, appearance.value === 'dark');
   }
-  select.addEventListener('change', draw);
-  return { draw, select };
+  select.addEventListener('change', () => {
+    single.selectedIndex = i;
+    draw();
+  });
+  return { draw, select, panel, group: i < 3 ? 'start' : 'edit' };
 });
-function refresh() {
+function fit() {
+  const count = panels.filter(({ panel }) => !panel.hidden).length;
+  const [width, height] = size.value.split(' × ').map(Number);
+  if (tablet()) {
+    const available = window.innerHeight - boards.offsetTop - 82;
+    const fitHeight = fitWindow.checked ? Math.max(0.45, available / height) : 1;
+    boards.style.setProperty('--scale', Math.min(1, fitHeight, boards.clientWidth / width));
+    return;
+  }
+  const gap = parseFloat(window.getComputedStyle(boards).columnGap);
+  const ratio = (columns) => (boards.clientWidth - gap * (columns - 1)) / (width * columns);
+  const scale = [count, 2].map(ratio).find((value) => value >= 0.72);
+  boards.style.setProperty('--scale', Math.min(1, scale ?? ratio(1)));
+}
+function resizeBoards() {
+  const landscape = orientation.value === 'landscape';
+  boards.dataset.orientation = orientation.value;
+  const sizes = tablet() ? tabletSizes : portraitSizes;
+  for (const [i, [width, height]] of sizes.entries()) {
+    size.options[i].text = (landscape ? [height, width] : [width, height]).join(' × ');
+  }
   const [w, h] = size.value.split(' × ');
   boards.style.setProperty('--width', w + 'px');
   boards.style.setProperty('--height', h + 'px');
-  document.documentElement.dataset.theme = appearance.value;
-  panels.forEach((panel) => panel.draw());
+  fit();
 }
-appearance.addEventListener('change', refresh);
-size.addEventListener('change', refresh);
-document.querySelector('#reset').addEventListener('click', () => {
-  panels.forEach((panel) => {
-    panel.select.selectedIndex = 0;
+function refresh() {
+  document.documentElement.dataset.theme = appearance.value;
+  collection.parentElement.hidden = tablet();
+  single.parentElement.hidden = !tablet();
+  fitWindow.parentElement.hidden = !tablet();
+  panels.forEach(({ draw, panel, group }, i) => {
+    panel.hidden = tablet() ? single.selectedIndex !== i : group !== collection.value;
+    if (!panel.hidden) draw();
   });
+  resizeBoards();
+}
+window.addEventListener('resize', fit);
+const initial = window.location.hash;
+device.value = initial.startsWith('#tablet') ? 'tablet' : 'phone';
+orientation.value = initial.endsWith('landscape') ? 'landscape' : 'portrait';
+const poseIndex = views.findIndex(([, render]) => render === pose);
+single.selectedIndex = poseIndex;
+function resetBoards() {
+  panels.forEach(({ select }) => {
+    select.selectedIndex = 0;
+  });
+  if (tablet()) panels[poseIndex].select.value = 'ik';
   size.selectedIndex = 3;
   refresh();
+}
+device.addEventListener('change', () => {
+  collection.value = panels[single.selectedIndex].group;
+  refresh();
 });
-refresh();
+single.addEventListener('change', refresh);
+fitWindow.addEventListener('change', fit);
+orientation.addEventListener('change', resizeBoards);
+collection.addEventListener('change', () => {
+  single.selectedIndex = panels.findIndex(({ group }) => group === collection.value);
+  refresh();
+});
+appearance.addEventListener('change', refresh);
+size.addEventListener('change', resizeBoards);
+document.querySelector('#reset').addEventListener('click', resetBoards);
+resetBoards();
