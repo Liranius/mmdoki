@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MMDoki · 手机竖屏设计稿</title>
+    <link rel="icon" href="../../../public/mmdoki-icon-violet.svg" />
+    <link rel="stylesheet" href="../mmdoki-theme.css" />
+    <link rel="stylesheet" href="portrait.css" />
+    <script src="boards.js" defer></script>
+  </head>
+  <body>
+    <header class="review">
+      <div>
+        <h1>手机竖屏设计稿</h1>
+        <p>MMDoki · P1-00　/　静态示例，切换画板上方的状态查看不同画面。</p>
+      </div>
+      <div class="controls">
+        <label
+          >尺寸<select id="size">
+            <option>320 × 640</option>
+            <option>360 × 800</option>
+            <option>390 × 736</option>
+            <option selected>390 × 844</option>
+            <option>430 × 932</option>
+          </select></label
+        >
+        <label
+          >主题<select id="appearance">
+            <option value="light">浅色</option>
+            <option value="dark">深色</option>
+          </select></label
+        >
+        <button type="button" id="reset">还原主稿</button>
+      </div>
+    </header>
+    <main class="boards"></main>
+    <noscript>请启用 JavaScript，或查看同目录中的静态设计稿。</noscript>
+  </body>
+</html>
