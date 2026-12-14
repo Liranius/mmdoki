@@ -19,20 +19,20 @@ function controls(page: Page) {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   async function start() {
     await page.goto('/');
-    await expect(button('导入')).toBeVisible();
-    await button('操作说明').tap();
+    await expect(button('导入模型')).toBeVisible();
+    await button('设置').tap();
     await button('性能诊断').tap();
     await button('开始记录').tap();
     await expect(button('查看性能诊断')).toBeVisible();
   }
   async function load(chain = false) {
-    await button('导入').tap();
+    await button('导入模型').tap();
     await page.getByLabel('PMX 和贴图').setInputFiles({
       name: 'private-model.pmx',
       mimeType: 'application/octet-stream',
       buffer: makePmx('', false, chain),
     });
-    await expect(button('骨骼')).toBeVisible();
+    await expect(button('姿势')).toBeVisible();
     await page.evaluate(async () => {
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
@@ -56,7 +56,7 @@ test('touch picks and edits a joint while camera drags and pinches keep the sele
   await start();
   expect(await page.evaluate(() => navigator.maxTouchPoints)).toBe(5);
   await load();
-  await button('骨骼').tap();
+  await button('姿势').tap();
   const bone = page.getByLabel('选择骨骼');
   const handle = page.getByRole('slider', { name: '关节手柄' });
   const center = async () => {
@@ -117,7 +117,7 @@ test('offline touch playback, rotation and repeated unloads report scene resourc
   await start();
   for (let i = 0; i < 3; i++) {
     await load(true);
-    await button('骨骼').tap();
+    await button('动作').tap();
     await page.getByLabel('VMD 动作').setInputFiles({
       name: 'private-motion.vmd',
       mimeType: 'application/octet-stream',
@@ -129,11 +129,11 @@ test('offline touch playback, rotation and repeated unloads report scene resourc
       .toBeGreaterThan(1);
     await button('暂停').tap();
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(button('完成')).toBeInViewport();
-    await button('完成').tap();
+    await expect(button('鉴赏')).toBeInViewport();
+    await button('鉴赏').tap();
     await button('模型').tap();
-    await button('返回初始场景').tap();
-    await expect(button('导入')).toBeVisible();
+    await button('关闭模型').tap();
+    await expect(button('导入模型')).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
   }
   const data = await report();

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, watch, reactive, ref, useTemplateRef } from 'vue';
 
 import type { ModelInfo } from './scene/pmx';
 
-const props = defineProps<{ materials: ModelInfo['materials'] }>();
+const props = defineProps<{ active: boolean; materials: ModelInfo['materials'] }>();
 const emit = defineEmits<{ close: [] }>();
 const done = useTemplateRef('done');
 const filter = useTemplateRef('filter');
@@ -26,11 +26,21 @@ function restoreAll() {
   done.value?.focus();
 }
 
-onMounted(() => done.value?.focus({ preventScroll: true }));
+watch(
+  () => props.active,
+  (active) => {
+    if (active)
+      void nextTick(() => {
+        if (props.active) done.value?.focus({ preventScroll: true });
+      });
+  },
+  { flush: 'post' },
+);
 </script>
 
 <template>
   <section
+    v-show="active"
     class="editor-panel material-panel"
     aria-label="材质管理"
     @keydown.esc.stop="emit('close')"
@@ -92,7 +102,7 @@ onMounted(() => done.value?.focus({ preventScroll: true }));
 .material-panel input {
   padding: 0 12px;
   border-radius: 14px;
-  border: 1px solid #ded9ee;
+  border: 1px solid var(--line);
 }
 
 .material-panel .mode[aria-pressed='true'] {
@@ -101,6 +111,8 @@ onMounted(() => done.value?.focus({ preventScroll: true }));
 }
 
 ul {
+  align-self: stretch;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
@@ -112,11 +124,11 @@ li button {
   width: 100%;
   gap: 8px;
   padding-inline: 8px;
-  color: #5232b6;
+  color: var(--accent);
 }
 
 li + li {
-  border-top: 1px solid #f2effa;
+  border-top: 1px solid var(--line);
 }
 
 .number {
@@ -136,7 +148,7 @@ li + li {
 }
 
 .hidden {
-  background: #f3effd;
+  background: var(--wash);
 }
 
 .hidden .name {

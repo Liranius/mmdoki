@@ -51,11 +51,10 @@ function fitRadius({ camera, grid, bounds }: Stage, aspect: number) {
   if (!bounds) return Math.max(6.8, 4.9 / aspect);
   const { size, center } = bounds;
   const span = Math.max(size.x, size.y, size.z);
-  // Reserve vertical space for the toolbar. Only geometry contributes to framing,
-  // even when an unweighted body drifts far away during simulation.
+  // The tools have their own layout space. Fit only the mesh, ignoring drifting bodies.
   const radius =
     size.z / 2 +
-    Math.max(size.y / 0.62, size.x / (aspect * 0.8), span / 2) / (2 * Math.tan(camera.fov / 2));
+    Math.max(size.y / 0.78, size.x / (aspect * 0.8), span / 2) / (2 * Math.tan(camera.fov / 2));
   camera.lowerRadiusLimit = span * 0.04;
   camera.upperRadiusLimit = radius * 4;
   camera.minZ = span / 1000;
@@ -67,7 +66,6 @@ function fitRadius({ camera, grid, bounds }: Stage, aspect: number) {
 }
 
 export function mountViewer(canvas: HTMLCanvasElement) {
-  // Keep the canvas in document order, after the help button.
   const engine = new Engine(canvas, true, { alpha: true, canvasTabIndex: 0 });
   try {
     engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 2));
@@ -94,14 +92,16 @@ export function mountViewer(canvas: HTMLCanvasElement) {
     });
     const aspect = () => Math.max(canvas.clientWidth, 1) / Math.max(canvas.clientHeight, 1);
     let radius = fitRadius(active, aspect());
-    const reset = () => {
+    const frame = (shot: 'full' | 'half' | 'close' = 'full') => {
       const { camera, bounds } = active;
-      camera.setTarget(bounds?.center ?? Vector3.Zero());
+      const target = bounds?.center.clone() ?? Vector3.Zero();
+      const scale = shot === 'close' ? 0.32 : shot === 'half' ? 0.58 : 1;
+      if (bounds) target.y += (bounds.size.y * (1 - scale)) / 2;
+      camera.setTarget(target);
       camera.alpha = bounds ? -Math.PI / 2 : -1.2;
       camera.beta = bounds ? Math.PI / 2 : 1.27;
-      camera.radius = radius;
+      camera.radius = radius * scale;
       camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
-      active.resetPhysics?.();
     };
     const replace = (next: Stage, started?: number) => {
       active.scene.dispose();
@@ -112,10 +112,11 @@ export function mountViewer(canvas: HTMLCanvasElement) {
       active.grid.setEnabled(gridVisible);
       for (const material of active.materials) material.wireframe = wireframe;
       radius = fitRadius(active, aspect());
-      reset();
+      frame();
+      active.resetPhysics?.();
     };
     active.camera.attachControl(canvas, false);
-    reset();
+    frame();
     const observer = new ResizeObserver(() => {
       engine.resize();
       const nextRadius = fitRadius(active, aspect());
@@ -132,7 +133,10 @@ export function mountViewer(canvas: HTMLCanvasElement) {
     });
 
     return {
-      reset,
+      frame,
+      resetPhysics() {
+        active.resetPhysics?.();
+      },
       diagnostics,
       async importModel(file: ModelFile, files: readonly ModelFile[]) {
         const request = ++generation;

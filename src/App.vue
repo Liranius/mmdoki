@@ -1,37 +1,59 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue';
 
+import { useAppearance } from './appearance';
+import AppIcon from './AppIcon.vue';
+import AppSettings from './AppSettings.vue';
 import MaterialPanel from './MaterialPanel.vue';
 import ModelImport from './ModelImport.vue';
+import MotionPanel from './MotionPanel.vue';
 import PerformancePanel from './PerformancePanel.vue';
 import PosePanel from './PosePanel.vue';
 import type { ModelInfo } from './scene/pmx';
 import type { SavedPose } from './scene/poseEditor';
 import type { mountViewer } from './scene/viewer';
+import ToolPanel from './ToolPanel.vue';
+import { useGestureOwner } from './useGestureOwner';
 
 import './style.css';
 import './pose.css';
 
+const areas = {
+  view: { label: '鉴赏', title: '镜头与显示', icon: 'eye' },
+  pose: { label: '姿势', title: '骨骼编辑', icon: 'pose' },
+  motion: { label: '动作', title: '动作播放', icon: 'film' },
+  stage: { label: '舞台', title: '舞台背景', icon: 'paint' },
+} as const;
+type Area = keyof typeof areas;
+const shots = { full: '全身', half: '半身', close: '特写' };
+const backgrounds = { soda: '心动汽水', peach: '蜜桃夕照', plain: '素色影棚' };
+const { theme, reduced, isDark } = useAppearance();
+const home = ref(true);
+const area = ref<Area>('view');
+const focusMode = ref(false);
+const folded = ref(false);
+const materials = ref(false);
+const background = ref<keyof typeof backgrounds>('soda');
+const workspace = computed(() => !home.value && !focusMode.value);
+const expanded = computed(() => workspace.value && !folded.value);
+const showMaterials = computed(() => area.value === 'view' && materials.value);
 const canvas = useTemplateRef('canvas');
-const help = useTemplateRef('help');
+const pointerDown = useGestureOwner(canvas);
 const performancePanel = useTemplateRef('performancePanel');
+const settings = useTemplateRef('settings');
+const importer = useTemplateRef('importer');
+const panel = useTemplateRef('panel');
+const materialButton = useTemplateRef('materialButton');
+const resume = useTemplateRef('resume');
+const focusButton = useTemplateRef('focusButton');
 const status = ref<'loading' | 'ready' | 'error'>('loading');
 const rotating = ref(false);
 const wireframe = ref(false);
 const grid = ref(true);
 const viewer = shallowRef<ReturnType<typeof mountViewer>>();
 const model = shallowRef<ModelInfo>();
-const editing = ref<'pose' | 'materials'>();
 const savedPose = shallowRef<SavedPose>();
-const poseButton = useTemplateRef('poseButton');
-const materialButton = useTemplateRef('materialButton');
-
-async function closeEditor() {
-  const trigger = editing.value === 'materials' ? materialButton : poseButton;
-  editing.value = undefined;
-  await nextTick();
-  trigger.value?.focus();
-}
+const session = ref(0);
 
 async function start() {
   status.value = 'loading';
@@ -39,6 +61,7 @@ async function start() {
     const { mountViewer } = await import('./scene/viewer');
     if (!canvas.value) return;
     viewer.value = mountViewer(canvas.value);
+    viewer.value.setGrid(false);
     status.value = 'ready';
   } catch (error) {
     console.error(error);
@@ -46,93 +69,255 @@ async function start() {
   }
 }
 
-function stopRotation() {
-  rotating.value = false;
-  viewer.value?.setRotating(false);
+function setRotation(value: boolean) {
+  rotating.value = value;
+  viewer.value?.setRotating(value);
 }
 
-function reset() {
-  stopRotation();
-  viewer.value?.reset();
+function frame(shot: keyof typeof shots = 'full') {
+  setRotation(false);
+  viewer.value?.frame(shot);
 }
 
-onMounted(start);
-onUnmounted(() => viewer.value?.dispose());
+function pause() {
+  setRotation(false);
+  model.value?.editor.pose.pausePlayback();
+}
+
+function hasUnsavedPose() {
+  const pose = model.value?.editor.pose;
+  return !!pose?.changed && savedPose.value?.edits !== pose.snapshot();
+}
+
+async function goHome() {
+  pause();
+  home.value = true;
+  if (!model.value) viewer.value?.setGrid(false);
+  await nextTick();
+  resume.value?.focus();
+}
+
+async function enter() {
+  home.value = false;
+  viewer.value?.setGrid(grid.value);
+  await nextTick();
+  if (area.value !== 'pose' || !model.value?.editor.pose.joints.length || folded.value)
+    focusButton.value?.focus();
+}
+
+function changeModel(next: ModelInfo | undefined) {
+  model.value = next;
+  session.value++;
+  area.value = 'view';
+  folded.value = materials.value = wireframe.value = false;
+  setRotation(false);
+  viewer.value?.setWireframe(false);
+  if (next) void enter();
+  else void goHome();
+}
+
+function navigate(next: Area) {
+  area.value = next;
+  folded.value = false;
+  if (next === 'pose') setRotation(false);
+}
+
+async function closeMaterials() {
+  materials.value = false;
+  await nextTick();
+  materialButton.value?.focus();
+}
+
+function fold() {
+  folded.value = true;
+  panel.value?.focus();
+}
+
+function escape(event: KeyboardEvent) {
+  if (event.defaultPrevented || home.value || document.querySelector('dialog[open]')) return;
+  if (focusMode.value) focusMode.value = false;
+  else if (showMaterials.value && !folded.value) void closeMaterials();
+  else if (!folded.value) fold();
+  else void goHome();
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKey);
+  void start();
+});
+function onKey(event: KeyboardEvent) {
+  if (event.key === 'Escape' && !event.repeat) escape(event);
+}
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKey);
+  viewer.value?.dispose();
+});
 </script>
-
 <template>
-  <main :class="{ editing }">
-    <header>
-      <h1>
-        <img src="/mmdoki-wordmark.svg" width="156" height="52" alt="MMDoki" />
-      </h1>
-      <span class="scene-name" :title="model?.name" aria-live="polite">{{
-        model?.name ?? '初始场景'
-      }}</span>
-      <PerformancePanel v-if="viewer" ref="performancePanel" :monitor="viewer.diagnostics" />
-      <button class="help" aria-label="操作说明" @click="help?.showModal()">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9.25" />
-          <path d="M9 9a3 3 0 1 1 4.4 2.65Q12 12.4 12 14M12 17v.1" />
-        </svg>
-      </button>
-    </header>
-
-    <canvas
-      ref="canvas"
-      aria-label="三维预览"
-      @pointermove="$event.buttons & 1 && viewer?.diagnostics.input('camera', $event.timeStamp)"
-    />
-    <p v-if="status === 'loading'" class="notice" role="status">正在准备场景…</p>
-    <div v-else-if="status === 'error'" class="notice" role="alert">
-      <p>场景加载失败，请检查浏览器是否支持 WebGL。</p>
-      <button class="action" @click="start">重新加载</button>
+  <main
+    :class="{ home, focus: focusMode, dark: isDark, reduced }"
+    :data-stage="home && !model ? 'soda' : background"
+    :data-area="area"
+    @pointerdown.capture="pointerDown"
+  >
+    <div id="viewport">
+      <div v-if="(home && !model) || background !== 'plain'" class="decoration" aria-hidden="true">
+        <div class="orbit"></div>
+        <AppIcon name="sparkle" /><i></i>
+      </div>
+      <header>
+        <button v-if="workspace" class="round" aria-label="返回首页" @click="goHome">
+          <AppIcon name="home" />
+        </button>
+        <h1 v-if="!focusMode">
+          <img src="/mmdoki-wordmark.svg" width="156" height="52" alt="MMDoki" />
+        </h1>
+        <div v-show="!focusMode" class="utilities">
+          <PerformancePanel v-if="viewer" ref="performancePanel" :monitor="viewer.diagnostics" />
+          <button
+            class="round"
+            :aria-label="isDark ? '切换浅色' : '切换深色'"
+            @click="theme = isDark ? 'light' : 'dark'"
+          >
+            <AppIcon :name="isDark ? 'sun' : 'moon'" />
+          </button>
+          <button
+            v-if="home"
+            class="round"
+            aria-label="设置"
+            @click="
+              pause();
+              settings?.open();
+            "
+          >
+            <AppIcon name="settings" />
+          </button>
+        </div>
+        <button
+          v-if="!home"
+          ref="focusButton"
+          class="round focus-button"
+          :aria-label="focusMode ? '退出专注' : '进入专注'"
+          @click="focusMode = !focusMode"
+        >
+          <AppIcon :name="focusMode ? 'collapse' : 'expand'" />
+        </button>
+      </header>
+      <canvas
+        ref="canvas"
+        aria-label="三维预览"
+        @pointermove="$event.buttons & 1 && viewer?.diagnostics.input('camera', $event.timeStamp)"
+      />
+      <div id="playback"></div>
+      <div v-if="!home" class="scene-bar">
+        <button
+          v-if="!focusMode"
+          class="nameplate"
+          :aria-label="model ? '模型' : '导入模型'"
+          aria-haspopup="dialog"
+          @click="importer?.open()"
+        >
+          <span class="clip"
+            ><strong class="scene-name clip" :title="model?.name">{{
+              model ? model.name.replace(/\.pmx$/i, '') || model.name : '初始场景'
+            }}</strong>
+            <small v-if="model && area === 'view' && !materials" role="status">
+              <template v-if="model.missing.length"
+                >{{ model.missing.length }} 张贴图未加载</template
+              >
+              <template v-else-if="model.rigidBodies"
+                >物理已开启<span class="body-count">
+                  · {{ model.rigidBodies }} 个刚体</span
+                ></template
+              >
+              <template v-else>模型无刚体</template>
+            </small>
+            <small v-else>{{ model ? 'PMX' : '导入模型' }}</small></span
+          >
+          <AppIcon name="down" />
+        </button>
+        <button class="round" aria-label="取景复位" @click="frame()">
+          <AppIcon name="center" />
+        </button>
+      </div>
     </div>
-    <MaterialPanel
-      v-else-if="editing === 'materials' && model"
-      :materials="model.materials"
-      @close="closeEditor"
-    />
-    <PosePanel
-      v-else-if="editing === 'pose' && model"
-      v-model="savedPose"
-      :editor="model.editor"
-      @edit="viewer?.diagnostics.input('joint', $event)"
-      @close="closeEditor"
-    />
-    <footer v-else-if="viewer">
-      <p v-if="model" class="hint" role="status">
-        {{ model.rigidBodies ? '物理已开启 · ' + model.rigidBodies + ' 个刚体' : '模型无刚体' }}
-        <template v-if="model.missing.length"
-          ><span>·</span>{{ model.missing.length }} 张贴图未加载</template
-        >
-      </p>
-      <p v-else class="hint">拖动旋转视角<span>·</span>双指或滚轮缩放</p>
-      <div class="tools" role="group" aria-label="视图控制">
-        <button
-          :aria-pressed="rotating"
-          @click="
-            rotating = !rotating;
-            viewer?.setRotating(rotating);
-          "
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 10a9 9 0 0 1 15.5-4L21 9m0-5v5h-5m5 5a9 9 0 0 1-15.5 4L3 15m0 5v-5h5" />
-          </svg>
-          自转
+    <section v-if="home" class="welcome">
+      <p v-if="status === 'loading'" role="status">正在准备场景…</p>
+      <div v-else-if="status === 'error'" role="alert">
+        <p>场景加载失败，请检查浏览器是否支持 WebGL。</p>
+        <button class="action" @click="start">重新加载</button>
+      </div>
+      <template v-else>
+        <h2 class="clip">{{ model?.name ?? '打开你的第一个模型' }}</h2>
+        <p v-if="model">上次在「{{ areas[area].label }}」工作区<br />当前场景和调整已保留</p>
+        <p v-else>选择 ZIP 模型包或 PMX 和贴图<br />文件仅在本机处理，刷新后需重新选择</p>
+        <button v-if="model" ref="resume" class="action" @click="enter">
+          <AppIcon name="arrow" />返回舞台
         </button>
-        <button
-          :aria-pressed="wireframe"
-          @click="
-            wireframe = !wireframe;
-            viewer?.setWireframe(wireframe);
-          "
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12L3 7m9 5 9-5" />
-          </svg>
-          线框
+        <button :class="model ? 'soft' : 'action'" aria-haspopup="dialog" @click="importer?.open()">
+          <AppIcon name="folder" />导入模型
         </button>
+        <button v-if="!model" ref="resume" class="soft" @click="enter">
+          <AppIcon name="cube" />预览初始场景
+        </button>
+      </template>
+    </section>
+    <ToolPanel
+      v-if="viewer"
+      v-show="workspace"
+      ref="panel"
+      v-model="folded"
+      :title="showMaterials ? '材质与配件' : areas[area].title"
+    >
+      <section
+        v-show="area === 'view' && !materials"
+        class="editor-panel"
+        role="group"
+        aria-label="视图控制"
+      >
+        <div class="segments">
+          <button v-for="(label, shot) in shots" :key="shot" @click="frame(shot)">
+            {{ label }}
+          </button>
+        </div>
+        <div class="editor-row actions">
+          <button :aria-pressed="rotating" @click="setRotation(!rotating)">
+            <AppIcon name="spin" />自转
+          </button>
+          <button
+            :aria-pressed="wireframe"
+            @click="
+              wireframe = !wireframe;
+              viewer?.setWireframe(wireframe);
+            "
+          >
+            <AppIcon name="wire" />线框
+          </button>
+          <button
+            v-if="model"
+            ref="materialButton"
+            @click="
+              setRotation(false);
+              materials = true;
+            "
+          >
+            <AppIcon name="layers" />材质
+          </button>
+        </div>
+      </section>
+      <section v-show="area === 'stage'" class="editor-panel">
+        <div class="editor-row actions">
+          <button
+            v-for="(label, value) in backgrounds"
+            :key="value"
+            class="swatch"
+            :data-color="value"
+            :aria-pressed="background === value"
+            @click="background = value"
+          >
+            <span><AppIcon v-if="background === value" name="tick" /></span>{{ label }}
+          </button>
+        </div>
         <button
           :aria-pressed="grid"
           @click="
@@ -140,82 +325,62 @@ onUnmounted(() => viewer.value?.dispose());
             viewer?.setGrid(grid);
           "
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <path d="M9 3v18m6 0V3M3 9h18m0 6H3" />
-          </svg>
-          网格
+          <AppIcon name="grid" />网格
         </button>
-        <button @click="reset">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4m-6 0H5a2 2 0 0 1-2-2v-4"
-            />
-            <circle cx="12" cy="12" r="3.5" />
-          </svg>
-          复位
-        </button>
-        <button
-          v-if="model?.editor.pose.joints.length"
-          ref="poseButton"
-          @click="
-            stopRotation();
-            editing = 'pose';
-          "
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="5" r="2.5" />
-            <path d="M4 9l8 2 8-2m-8 2v4m-5 6 5-6 5 6" />
-          </svg>
-          骨骼
-        </button>
-        <button
-          v-if="model"
-          ref="materialButton"
-          class="material-button"
-          @click="
-            stopRotation();
-            editing = 'materials';
-          "
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />
-          </svg>
-          材质
-        </button>
-        <ModelImport v-model="model" :viewer="viewer" @update:model-value="stopRotation" />
+      </section>
+      <div v-if="model" :key="session">
+        <MaterialPanel
+          :active="showMaterials && expanded"
+          :materials="model.materials"
+          @close="closeMaterials"
+        />
+        <PosePanel
+          v-if="model.editor.pose.joints.length"
+          v-model="savedPose"
+          :active="area === 'pose' && expanded"
+          :editor="model.editor"
+          @edit="viewer?.diagnostics.input('joint', $event)"
+          @close="fold"
+        />
+        <p v-else-if="area === 'pose'">这个模型没有可编辑的骨骼。</p>
+        <MotionPanel
+          :active="area === 'motion' && expanded"
+          :compact="workspace && (area !== 'motion' || folded)"
+          :editor="model.editor"
+        />
       </div>
-    </footer>
-
-    <dialog ref="help" aria-labelledby="instructions">
-      <h2 id="instructions">操作说明</h2>
-      <p>拖动场景旋转视角，用双指捏合或鼠标滚轮缩放。</p>
-      <p>
-        「自转」环绕模型旋转视角。「线框」显示三角面边缘。「复位」恢复初始视角、停止自转并重置物理。
-      </p>
-      <p>
-        点击「导入」选择 ZIP、模型文件夹或 PMX
-        和贴图。文件名乱码时可切换编码。打开「模型」可检查未加载的贴图、换模型或返回初始场景。
-      </p>
-      <p v-if="model">
-        在「材质」中按名称查找并隐藏配件。更换动作会保留隐藏设置，恢复后按当前帧显示。更换模型会清空设置。
-      </p>
-      <p v-if="model">
-        打开「骨骼」轻点关节或从列表选择。左右拖动圆形手柄旋转，拖动菱形手柄移动。清除调整可恢复原动作。暂存仅保留本页最近一次调整，刷新后清除。
-      </p>
-      <form method="dialog" class="help-actions">
-        <button class="action">关闭</button>
-        <button
-          v-if="viewer"
-          type="button"
-          @click="
-            help?.close();
-            performancePanel?.open();
-          "
-        >
-          性能诊断
-        </button>
-      </form>
-    </dialog>
+      <button
+        v-else-if="area === 'pose' || area === 'motion'"
+        class="action"
+        @click="importer?.open()"
+      >
+        <AppIcon name="folder" />导入模型
+      </button>
+    </ToolPanel>
+    <nav v-if="workspace" aria-label="工作区">
+      <button
+        v-for="(item, key) in areas"
+        :key="key"
+        :aria-current="area === key ? 'page' : undefined"
+        @click="navigate(key)"
+      >
+        <span><AppIcon :name="item.icon" /></span>{{ item.label }}
+      </button>
+    </nav>
+    <ModelImport
+      v-if="viewer"
+      ref="importer"
+      :model-value="model"
+      :viewer="viewer"
+      :has-unsaved-pose="hasUnsavedPose"
+      @update:model-value="changeModel"
+    />
+    <AppSettings
+      ref="settings"
+      v-model:theme="theme"
+      v-model:reduced="reduced"
+      :ready="!!viewer"
+      @diagnostics="performancePanel?.open()"
+    />
   </main>
 </template>

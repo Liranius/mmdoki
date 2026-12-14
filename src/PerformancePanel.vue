@@ -147,8 +147,8 @@ onBeforeUnmount(clear);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  color: #5232b6;
-  background: #fff;
+  color: var(--accent);
+  background: var(--surface);
 }
 
 .diagnostics {
@@ -174,7 +174,7 @@ dl div,
 
 dl div {
   padding-block: 5px;
-  border-bottom: 1px solid #eeeafa;
+  border-bottom: 1px solid var(--line);
 }
 
 dd {
@@ -184,7 +184,7 @@ dd {
 
 details {
   margin-top: 12px;
-  color: #5232b6;
+  color: var(--accent);
 }
 
 summary {

@@ -4,7 +4,7 @@ export function makePmx(
   texturePath: string,
   physics = true,
   chain = false,
-  materials: [string] | [string, string] = ['panel0', 'panel1'],
+  materials: readonly [string, ...string[]] = ['panel0', 'panel1'],
 ) {
   const bytes: number[] = [];
   function write(...values: number[]) {
@@ -48,21 +48,26 @@ export function makePmx(
       floats(1);
     }
   }
-  int(12);
-  write(0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7);
+  // Repeat the two quads for long material lists without adding more bones.
+  const quads = Math.max(2, materials.length);
+  int(quads * 6);
+  for (let i = 0; i < quads; i++) {
+    if (i % 2 === 0) write(0, 1, 2, 0, 2, 3);
+    else write(4, 5, 6, 4, 6, 7);
+  }
   int(1);
   text(texturePath);
   int(materials.length);
   for (const [panel, name] of materials.entries()) {
     text(name);
     text('');
-    floats(1, 1 - panel, 1 - panel, 1); // diffuse RGBA
+    floats(1, 1 - (panel % 2), 1 - (panel % 2), 1); // diffuse RGBA
     floats(0, 0, 0, 1, 0, 0, 0); // specular, shininess, ambient
     write(1); // double sided
     floats(0, 0, 0, 1, 0);
     write(panel === 0 ? 0 : -1, -1, 0, 1, 0); // texture, sphere, shared toon
     text('');
-    int(12 / materials.length);
+    int((quads * 6) / materials.length);
   }
   const names = chain
     ? [

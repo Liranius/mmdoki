@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, nextTick, watch, ref, shallowRef, useTemplateRef } from 'vue';
 
+import AppIcon from './AppIcon.vue';
 import type { Axis, Channel } from './scene/pose';
 import type { PoseEditor, SavedPose } from './scene/poseEditor';
 
-const { editor } = defineProps<{ editor: PoseEditor }>();
+const { editor, active } = defineProps<{ editor: PoseEditor; active: boolean }>();
 const emit = defineEmits<{ close: []; edit: [time: number] }>();
 const saved = defineModel<SavedPose | undefined>({ required: true });
 const { pose } = editor;
@@ -34,16 +35,8 @@ const limited = ref(false);
 const canUndo = ref(false);
 const changed = ref(false);
 const message = ref('');
-const error = ref('');
-const motionName = ref(editor.motionName);
-const playing = ref(pose.playing);
-const frame = ref(0);
-const busy = ref(false);
 const marker = useTemplateRef('marker');
 const selector = useTemplateRef('selector');
-const picker = useTemplateRef('picker');
-const selection = new AbortController();
-let detach: (() => void) | undefined;
 let sliderGesture: symbol | undefined;
 let drag: { pointer: number; move: (event: PointerEvent) => void } | undefined;
 let nextMove: PointerEvent | undefined;
@@ -87,36 +80,45 @@ function selectJoint(id: number) {
   sync();
 }
 
-onMounted(() => {
-  selectJoint(joint.value.id);
-  selector.value?.focus({ preventScroll: true });
-  editor.listenForPick((id, time) => {
-    if (drag) return;
-    selectJoint(id);
-    message.value = '已选中 ' + (joint.value.name || '#' + id);
-    emit('edit', time);
-  }, selection.signal);
-  detach = editor.follow(
-    () => joint.value.id,
-    (x, y, visible) => {
-      const handle = marker.value;
-      if (!handle) return;
-      handle.hidden = !visible && !drag;
-      handle.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)';
-      playing.value = pose.playing;
-      frame.value = Math.round(pose.frame);
-      const controller = joint.value.controller;
-      if (controller !== undefined) ik.value = pose.ikEnabled(controller);
-      limited.value = pose.isLimited(joint.value.id);
-    },
-  );
-});
-
-onBeforeUnmount(() => {
-  if (request !== undefined) cancelAnimationFrame(request);
-  selection.abort();
-  detach?.();
-});
+selectJoint(joint.value.id);
+watch(
+  () => active,
+  (enabled, _, onCleanup) => {
+    if (!enabled) return;
+    sync();
+    const selection = new AbortController();
+    void nextTick(() => {
+      if (active) selector.value?.focus({ preventScroll: true });
+    });
+    editor.listenForPick((id, time) => {
+      if (drag) return;
+      selectJoint(id);
+      message.value = '已选中 ' + (joint.value.name || '#' + id);
+      emit('edit', time);
+    }, selection.signal);
+    const detach = editor.follow(
+      () => joint.value.id,
+      (x, y, visible) => {
+        const handle = marker.value;
+        if (!handle) return;
+        handle.hidden = !visible && !drag;
+        handle.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)';
+        const controller = joint.value.controller;
+        if (controller !== undefined) ik.value = pose.ikEnabled(controller);
+        limited.value = pose.isLimited(joint.value.id);
+      },
+    );
+    onCleanup(() => {
+      selection.abort();
+      detach();
+      if (request !== undefined) cancelAnimationFrame(request);
+      flushMove();
+      drag = undefined;
+      sliderGesture = undefined;
+    });
+  },
+  { flush: 'post', immediate: true },
+);
 
 function setValue(input: number, gesture?: symbol) {
   if (driven.value || !Number.isFinite(input)) return;
@@ -180,61 +182,45 @@ function restore() {
   sync();
   message.value = '已恢复暂存的调整';
 }
-
-async function loadMotion(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = '';
-  if (!file) return;
-  busy.value = true;
-  error.value = '';
-  try {
-    await editor.loadMotion(file, selection.signal);
-    motionName.value = editor.motionName;
-    sync();
-  } catch {
-    if (!selection.signal.aborted) error.value = '未载入动作，请选择与模型骨骼或变形匹配的 VMD。';
-  } finally {
-    busy.value = false;
-  }
-}
-
-function removeMotion() {
-  editor.removeMotion();
-  motionName.value = '';
-  error.value = '';
-  sync();
-}
 </script>
 
 <template>
-  <div
-    ref="marker"
-    class="joint-marker"
-    :class="{ moving }"
-    aria-label="关节手柄"
-    role="slider"
-    :aria-disabled="driven"
-    tabindex="0"
-    :aria-valuemin="-range"
-    :aria-valuemax="range"
-    :aria-valuenow="value"
-    :aria-valuetext="axis.toUpperCase() + ' ' + value + (moving ? '' : '°')"
-    hidden
-    @pointerdown="startDrag"
-    @pointermove="queueMove"
-    @lostpointercapture="finishDrag"
+  <Teleport to="#viewport">
+    <div
+      v-if="active"
+      ref="marker"
+      class="joint-marker"
+      :class="{ moving }"
+      aria-label="关节手柄"
+      role="slider"
+      :aria-disabled="driven"
+      tabindex="0"
+      :aria-valuemin="-range"
+      :aria-valuemax="range"
+      :aria-valuenow="value"
+      :aria-valuetext="axis.toUpperCase() + ' ' + value + (moving ? '' : '°')"
+      hidden
+      @pointerdown="startDrag"
+      @pointermove="queueMove"
+      @pointerup="finishDrag"
+      @pointercancel="finishDrag"
+      @lostpointercapture="finishDrag"
+      @keydown.esc.stop="emit('close')"
+      @keydown.left.down.prevent="setValue(value - step)"
+      @keydown.right.up.prevent="setValue(value + step)"
+      @keydown.home.prevent="setValue(-range)"
+      @keydown.end.prevent="setValue(range)"
+    >
+      <span></span>
+    </div>
+  </Teleport>
+  <section
+    v-show="active"
+    class="editor-panel"
+    aria-label="骨骼编辑"
     @keydown.esc.stop="emit('close')"
-    @keydown.left.down.prevent="setValue(value - step)"
-    @keydown.right.up.prevent="setValue(value + step)"
-    @keydown.home.prevent="setValue(-range)"
-    @keydown.end.prevent="setValue(range)"
   >
-    <span></span>
-  </div>
-  <section class="editor-panel" aria-label="骨骼编辑" @keydown.esc.stop="emit('close')">
     <div class="editor-row">
-      <h2>骨骼编辑</h2>
       <button
         :disabled="!canUndo"
         @click="
@@ -242,7 +228,7 @@ function removeMotion() {
           sync();
         "
       >
-        撤销
+        <AppIcon name="undo" />撤销
       </button>
       <button
         :disabled="!changed"
@@ -345,38 +331,10 @@ function removeMotion() {
       </div>
     </template>
     <div class="editor-row actions">
-      <button @click="save">暂存姿势</button>
+      <button @click="save"><AppIcon name="save" />暂存姿势</button>
       <button :disabled="saved?.modelKey !== editor.modelKey" @click="restore">恢复姿势</button>
-      <button :disabled="busy" @click="picker?.click()">
-        {{ busy ? '载入中…' : motionName ? '更换 VMD' : '载入 VMD' }}
-      </button>
-      <input
-        ref="picker"
-        type="file"
-        hidden
-        accept=".vmd"
-        aria-label="VMD 动作"
-        @change="loadMotion"
-      />
     </div>
-    <div v-if="motionName" class="editor-row">
-      <button :disabled="!pose.duration" @click="pose.togglePlayback()">
-        {{ playing ? '暂停' : '播放' }}
-      </button>
-      <input
-        type="range"
-        aria-label="动作帧"
-        :title="motionName"
-        min="0"
-        :max="pose.duration"
-        :value="frame"
-        @input="pose.seek(($event.target as HTMLInputElement).valueAsNumber)"
-      />
-      <span class="frame">{{ frame }} 帧</span>
-      <button :disabled="busy" @click="removeMotion">卸载动作</button>
-    </div>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-else-if="driven" class="pose-note" role="status">当前关节跟随手腕目标</p>
+    <p v-if="driven" class="pose-note" role="status">当前关节跟随手腕目标</p>
     <p v-else-if="!message && wristTarget && moving" class="pose-note" role="status">
       {{ limited ? '目标超出手臂可达范围，已停在最近位置' : '拖动菱形手柄调整手腕目标' }}
     </p>

@@ -27,12 +27,15 @@ function renderedPixels(page: Page, minAlpha = 200) {
 test('mobile viewport renders a solid object and toggles the scene controls', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await page.getByRole('button', { name: '预览初始场景' }).click();
   const spin = page.getByRole('button', { name: '自转' });
   await expect(spin).toBeVisible();
+  await page.getByRole('button', { name: '舞台' }).click();
   const grid = page.getByRole('button', { name: '网格' });
   await grid.click();
   await expect(grid).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(() => renderedPixels(page)).toBeGreaterThan(500);
+  await page.getByRole('button', { name: '鉴赏' }).click();
   const wireframe = page.getByRole('button', { name: '线框' });
   await wireframe.click();
   await expect(wireframe).toHaveAttribute('aria-pressed', 'true');
@@ -49,7 +52,8 @@ test('mobile viewport renders a solid object and toggles the scene controls', as
   await expect(spin).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '复位' }).click();
   await expect(spin).toHaveAttribute('aria-pressed', 'false');
-  await page.getByRole('button', { name: '操作说明' }).click();
+  await page.getByRole('button', { name: '返回首页' }).click();
+  await page.getByRole('button', { name: '设置' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: '关闭' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -58,11 +62,16 @@ test('mobile viewport renders a solid object and toggles the scene controls', as
 test('desktop keyboard opens help and returns focus to its trigger', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  await expect(page.getByRole('group', { name: '视图控制' })).toBeVisible();
+  const settings = page.getByRole('button', { name: '设置' });
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: '切换深色' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(settings).toBeFocused();
+  await page.keyboard.press('Enter');
   const help = page.getByRole('button', { name: '操作说明' });
   const dialog = page.getByRole('dialog', { name: '操作说明' });
   const close = dialog.getByRole('button', { name: '关闭' });
-  await page.keyboard.press('Tab');
+  await help.focus();
   await expect(help).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(dialog).toBeVisible();
@@ -75,10 +84,14 @@ test('desktop keyboard opens help and returns focus to its trigger', async ({ pa
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(help).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('三维预览')).toBeFocused();
-  await page.keyboard.press('Tab');
+  await page.getByRole('button', { name: '预览初始场景' }).press('Enter');
   const spin = page.getByRole('button', { name: '自转' });
+  await page.getByRole('button', { name: '特写' }).focus();
+  await page.keyboard.press('Tab');
   await expect(spin).toBeFocused();
   await page.keyboard.press('Space');
   await expect(spin).toHaveAttribute('aria-pressed', 'true');
@@ -124,6 +137,7 @@ test('the production app shell reopens offline after service worker activation',
     [192, 192],
     [512, 512],
   ]);
+  await page.getByRole('button', { name: '预览初始场景' }).click();
   await expect(page.getByRole('group', { name: '视图控制' })).toBeVisible();
   await expect.poll(() => renderedPixels(page)).toBeGreaterThan(300);
 });
@@ -158,6 +172,7 @@ test('WebGL failure hides controls and retry restores a working scene', async ({
   await page.evaluate(() => window.dispatchEvent(new Event('restore-webgl')));
   await alert.getByRole('button', { name: '重新加载' }).click();
   await expect(alert).toHaveCount(0);
+  await page.getByRole('button', { name: '预览初始场景' }).click();
   await expect(controls).toBeVisible();
   await expect.poll(() => renderedPixels(page)).toBeGreaterThan(300);
   const spin = controls.getByRole('button', { name: '自转' });

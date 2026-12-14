@@ -1,12 +1,36 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef, ref, useTemplateRef } from 'vue';
 
+import AppIcon from './AppIcon.vue';
 import { ArchiveError, filePath, isZip, modelChoices, type ModelFile } from './scene/localFiles';
 import type { ModelInfo } from './scene/pmx';
 import type { mountViewer } from './scene/viewer';
 import type { Archive, Encoding } from './scene/zip';
 
-const { viewer } = defineProps<{ viewer: ReturnType<typeof mountViewer> }>();
+const { viewer, hasUnsavedPose } = defineProps<{
+  viewer: ReturnType<typeof mountViewer>;
+  hasUnsavedPose: () => boolean;
+}>();
+const confirmation = useTemplateRef('confirmation');
+const closing = ref(false);
+let resolveChange: ((confirmed: boolean) => void) | undefined;
+
+function answer(confirmed: boolean) {
+  // Native close events are queued and may arrive after the next prompt opens.
+  confirmation.value?.close();
+  resolveChange?.(confirmed);
+  resolveChange = undefined;
+}
+
+function confirmChange(unloading = false) {
+  const modal = confirmation.value;
+  if (!modal || !hasUnsavedPose()) return true;
+  closing.value = unloading;
+  return new Promise<boolean>((resolve) => {
+    resolveChange = resolve;
+    modal.showModal();
+  });
+}
 const model = defineModel<ModelInfo | undefined>({ required: true });
 const dialog = useTemplateRef('dialog');
 const folder = useTemplateRef('folder');
@@ -103,6 +127,7 @@ async function load(file: ModelFile) {
       file = choices.value[0]!;
       pending.value = file;
     }
+    if (!(await confirmChange()) || signal.aborted) return;
     const info = await viewer.importModel(file, current.value!.files);
     if (signal.aborted || !info) return;
     model.value = info;
@@ -129,22 +154,24 @@ function select(event: Event) {
   if (choices.value.length === 1) void load(choices.value[0]!);
 }
 
-function unload() {
+async function unload() {
+  if (!(await confirmChange(true))) return;
   viewer.showPreview();
   model.value = undefined;
   close();
 }
+defineExpose({ open: () => dialog.value?.showModal() });
 </script>
 
 <template>
-  <button class="import" aria-haspopup="dialog" @click="dialog?.showModal()">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7ZM9 13.5h6m-3-3v6"
-      />
-    </svg>
-    {{ model ? '模型' : '导入' }}
-  </button>
+  <dialog ref="confirmation" aria-labelledby="confirm-title" @cancel.prevent="answer(false)">
+    <h2 id="confirm-title">{{ closing ? '关闭当前模型？' : '切换模型？' }}</h2>
+    <p>当前模型的姿势和 IK 调整尚未暂存。继续后这些调整会丢失。</p>
+    <div class="pickers">
+      <button @click="answer(false)">取消</button>
+      <button class="action" @click="answer(true)">{{ closing ? '继续关闭' : '继续切换' }}</button>
+    </div>
+  </dialog>
   <input
     ref="zip"
     hidden
@@ -173,7 +200,7 @@ function unload() {
         <button v-else-if="showChoices" class="back" @click="clearSelection">重新选择文件</button>
       </template>
       <button aria-label="关闭" @click="close">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
+        <AppIcon name="close" />
       </button>
     </div>
     <p v-if="pending" role="status">
@@ -184,6 +211,15 @@ function unload() {
         <p>
           <strong>{{ model.name }}</strong> · {{ model.rigidBodies }} 个刚体
         </p>
+        <button
+          v-if="model.rigidBodies"
+          @click="
+            viewer.resetPhysics();
+            close();
+          "
+        >
+          <AppIcon name="refresh" />重置物理
+        </button>
         <details v-if="model.missing.length" open>
           <summary>{{ model.missing.length }} 张贴图未加载</summary>
           <ul>
@@ -239,9 +275,7 @@ function unload() {
           <button @click="picker?.click()">选择文件</button>
         </div>
         <p class="privacy">文件仅在本机处理，刷新后需重新选择。</p>
-        <button v-if="model && !current?.archive" class="unload" @click="unload">
-          返回初始场景
-        </button>
+        <button v-if="model && !current?.archive" class="unload" @click="unload">关闭模型</button>
       </template>
     </template>
   </dialog>

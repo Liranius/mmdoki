@@ -339,7 +339,14 @@ export function createPoseLayer(
     get duration() {
       return runtime.animationFrameTimeDuration;
     },
+    pausePlayback() {
+      runtime.pauseAnimation();
+    },
+    setSpeed(speed: number) {
+      runtime.timeScale = speed;
+    },
     seek(frame: number) {
+      runtime.pauseAnimation();
       return runtime.seekAnimation(frame, true);
     },
     async togglePlayback() {

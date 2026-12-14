@@ -20,14 +20,14 @@ function controls(page: Page) {
     await page.mouse.move(x + dx, y + dy, { steps: 5 });
     await page.mouse.up();
   };
-  async function open(model = '导入', chain = true) {
+  async function open(model = '导入模型', chain = true) {
     await button(model).click();
     await page.getByLabel('PMX 和贴图').setInputFiles({
       name: 'test.pmx',
       mimeType: 'application/octet-stream',
       buffer: makePmx('', false, chain),
     });
-    await button('骨骼').click();
+    await button('姿势').click();
     await expect(marker).toBeVisible();
   }
   return { button, bone, number, marker, center, drag, open };
@@ -43,7 +43,11 @@ test('the projected handle edits actual joints, groups undo and restores only th
   await expect(bone).toBeFocused();
   await bone.selectOption('3');
   await expect(button('移动')).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(async () => (await center()).y).toBeGreaterThan(260);
+  const viewport = (await page.locator('canvas').boundingBox())!;
+  // The foot is below the hip even when the tool panel changes the usable height.
+  await expect
+    .poll(async () => (await center()).y)
+    .toBeGreaterThan(viewport.y + viewport.height / 2);
   const start = await center();
   await drag(48, -42);
   await expect.poll(async () => (await center()).x).toBeCloseTo(start.x + 48, 0);
@@ -65,7 +69,7 @@ test('the projected handle edits actual joints, groups undo and restores only th
   await button('清除调整').click();
   await expect.poll(async () => (await center()).x).toBeCloseTo(start.x, 0);
   await button('完成').click();
-  await expect(button('骨骼')).toBeFocused();
+  await expect(button('展开面板')).toBeFocused();
   await open('模型', false);
   await expect(button('恢复姿势')).toBeDisabled();
   await button('完成').click();
@@ -90,12 +94,14 @@ test('offline VMD playback, paused edits, failure recovery and returning to the 
   const { button, bone, center, drag, open } = controls(page);
   await open();
   await bone.selectOption('3');
+  await button('动作').click();
   const input = page.getByLabel('VMD 动作');
   const file = { name: 'local.vmd', mimeType: 'application/octet-stream', buffer: makeVmd() };
   await input.setInputFiles(file);
   await button('播放').click();
   const timeline = page.getByLabel('动作帧');
   await expect.poll(async () => Number(await timeline.inputValue())).toBeGreaterThan(1);
+  await button('姿势').click();
   const number = page.getByLabel('调整数值');
   await number.fill('0.75');
   const start = Number(await timeline.inputValue());
@@ -106,24 +112,32 @@ test('offline VMD playback, paused edits, failure recovery and returning to the 
   await expect(number).toHaveValue('0.75');
   await button('撤销').click();
   await expect(number).toHaveValue('0');
+  await button('动作').click();
   await timeline.press('Home');
+  await button('姿势').click();
   const x = async () => (await center()).x;
   const canvas = (await page.locator('canvas').boundingBox())!;
-  await expect.poll(x).toBeCloseTo(canvas.width / 2, 0);
+  await expect.poll(x).toBeCloseTo(canvas.x + canvas.width / 2, 0);
+  await button('动作').click();
   await timeline.press('End');
-  await expect.poll(x).toBeGreaterThan(canvas.width / 2 + 45);
+  await button('姿势').click();
+  await expect.poll(x).toBeGreaterThan(canvas.x + canvas.width / 2 + 45);
   const end = await center();
   await drag(-30, 0);
   await expect.poll(x).toBeCloseTo(end.x - 30, 0);
   await expect(timeline).toHaveValue('120');
+  await button('动作').click();
   await input.setInputFiles({ ...file, buffer: makeVmd('unknown') });
   await expect(page.getByRole('alert')).toContainText('未载入动作');
   await expect(timeline).toHaveValue('120');
+  await button('姿势').click();
   await button('清除调整').click();
   await expect.poll(x).toBeCloseTo(end.x, 0);
+  await button('动作').click();
   await button('卸载动作').click();
+  await button('姿势').click();
   await expect(timeline).toHaveCount(0);
-  await expect.poll(x).toBeCloseTo(canvas.width / 2, 0);
+  await expect.poll(x).toBeCloseTo(canvas.x + canvas.width / 2, 0);
 });
 
 test('a wrist handle solves an arm without native IK and preserves FK when released', async ({

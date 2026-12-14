@@ -1,27 +1,3 @@
-.tools:where(:has(.material-button)) > button {
-  width: clamp(44px, calc((100vw - 52px) / 7), 72px);
-}
-
-@media (width <= 355px) {
-  .tools:has(.material-button) {
-    gap: 0;
-    padding: 4px;
-  }
-}
-
-.editing {
-  --panel-height: min(290px, 54dvh);
-  --panel-width: min(100%, 420px);
-}
-
-.editing:has(.frame) {
-  --panel-height: min(340px, 58dvh);
-}
-
-.editing canvas {
-  height: calc(100% - var(--panel-height) - env(safe-area-inset-bottom));
-}
-
 .joint-marker {
   position: absolute;
   display: grid;
@@ -60,180 +36,130 @@
   cursor: move;
 }
 
-.joint-marker.moving span {
+.joint-marker:where(.moving) span {
   transform: rotate(45deg);
   border-radius: 5px;
   background: #375dd1;
 }
 
 .editor-panel {
-  position: absolute;
-  bottom: env(safe-area-inset-bottom);
-  left: 50%;
-  transform: translateX(-50%);
-  width: var(--panel-width);
-  max-height: var(--panel-height);
-  box-sizing: border-box;
-  overflow-y: auto;
-  border-radius: 26px 26px 0 0;
-  background: #fff;
-  color: #21173f;
-  padding: 8px clamp(10px, 4vw, 20px) 12px;
-  box-shadow: 0 6px 40px #4324941c;
-  font-size: 14px;
-  font-weight: 600;
   display: grid;
-  gap: 6px;
-  overscroll-behavior: contain;
-}
-
-.editor-panel h2 {
-  font-size: 17px;
-  margin-right: auto;
+  gap: 8px;
+  align-items: center;
 }
 
 .editor-row,
-.segments,
-.number-field {
+.segments {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  min-width: 0;
 }
 
-.editor-row {
-  justify-content: space-between;
+.editor-row > :is(input, select, h2, strong) {
+  flex: 1;
 }
 
 .editor-row button {
-  color: #5232b6;
-  padding: 0 10px;
-  flex: none;
+  white-space: nowrap;
 }
 
-.editor-row .finish {
-  background: linear-gradient(120deg, #7643da, #435bd3);
-  color: white;
-  border-radius: 99px;
-  min-width: 62px;
+.editor-row h2 {
+  font-size: 15px;
 }
 
-.editor-row select,
-.editor-row input {
-  box-sizing: border-box;
-  height: 44px;
-  min-width: 0;
-  font: inherit;
-  color: inherit;
-  accent-color: #653bd3;
-  flex: 1;
+.editor-row input[type='range'] {
+  padding: 0;
   margin: 0;
 }
 
-.editor-row select,
-.number-field {
-  padding: 0 10px;
-  border-radius: 14px;
-  background: #fff;
-  border: 1px solid #ded9ee;
+:where(.editor-row) > .segments {
+  flex: 1 1 auto;
 }
 
-.number-field {
-  width: 72px;
-  margin-left: 10px;
+.segments {
+  background: var(--wash);
+  padding: 3px;
+  border-radius: 16px;
+  gap: 0;
 }
 
-.number-field input {
-  border: 0;
-  font-variant-numeric: tabular-nums;
-  padding: 0;
-  text-align: right;
-  width: 100%;
-}
-
-.segments,
+.segments button,
 .actions button,
-.editor-row .mode {
-  border-radius: 14px;
-  background: #f3effd;
-}
-
-.actions button {
+.editor-row:first-child button {
   flex: 1;
 }
 
-.editor-row button:disabled {
-  color: #77718c;
-  cursor: default;
+.actions button:not([aria-pressed='true']),
+.mode,
+.finish {
+  background: var(--wash);
+  color: var(--accent);
 }
 
-.segments button[aria-pressed='true'] {
-  color: white;
-  background: #6038cc;
+.number-field {
+  display: flex;
+  align-items: center;
+  width: 88px;
+}
+
+.number-field input {
+  width: 100%;
+  padding: 5px;
+  text-align: center;
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
 }
 
 .pose-note,
-.editor-panel [role='alert'] {
+.editor-panel [role='alert'],
+.editor-panel .editor-row > span {
   font-size: 12px;
-  font-weight: 500;
-  color: #645b80;
+  color: var(--muted);
   text-align: center;
-  line-height: 18px;
 }
 
 .editor-panel [role='alert'] {
-  color: #b82338;
+  color: var(--error);
 }
 
-.frame {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.material-panel {
+  height: min(45dvh - 68px, 480px);
+  min-height: 215px;
 }
 
 @media (width <= 355px), (height <= 560px) {
   .editor-row button {
-    padding-inline: 6px;
+    padding-inline: 5px;
+    font-size: 13px;
   }
 
   .editor-panel {
-    padding-inline: 10px;
+    gap: 4px;
+  }
+
+  .editor-row {
+    gap: 4px;
+  }
+
+  .actions button {
     gap: 3px;
   }
 }
 
-@media (width >= 820px), (height <= 560px) and (orientation: landscape) {
-  .editing {
-    --panel-width: clamp(290px, 40vw, 360px);
-  }
-
-  .editing canvas {
-    height: 100%;
-    width: calc(100% - var(--panel-width) - env(safe-area-inset-right));
-  }
-
-  .editing header {
-    left: max(12px, env(safe-area-inset-left));
-    right: calc(var(--panel-width) + 12px + env(safe-area-inset-right));
-  }
-
-  .editor-panel {
-    inset: 50% max(8px, env(safe-area-inset-right)) auto auto;
-    width: calc(var(--panel-width) - 8px);
-    transform: translateY(-50%);
-    max-height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    border-radius: 24px;
+@media (orientation: landscape) {
+  .material-panel {
+    height: min(100dvh - 145px, 480px);
   }
 }
 
-@media (height <= 560px) and (orientation: landscape) {
-  .tools:has(.material-button) > button {
-    width: 48px;
+@media (width >= 700px) and (orientation: portrait) {
+  .editor-panel[aria-label='骨骼编辑'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
   }
-}
 
-@media (height <= 340px) and (orientation: landscape) {
-  .editor-panel {
-    gap: 1px;
-    padding-block: 6px;
+  .pose-note {
+    grid-column: 1 / -1;
   }
 }

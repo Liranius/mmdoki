@@ -8,6 +8,12 @@ import { test } from './browser';
 import { makePmx } from './pmxFixture';
 import { makeFadeVmd, makeVmd } from './vmdFixture';
 
+async function hideGrid(page: Page) {
+  await page.getByRole('button', { name: '预览初始场景' }).click();
+  await page.getByRole('button', { name: '舞台' }).click();
+  await page.getByRole('button', { name: '网格' }).click();
+}
+
 async function greenTexture(page: Page) {
   const url = await page.evaluate(() => {
     const tile = document.createElement('canvas');
@@ -51,8 +57,8 @@ test('offline folder import resolves relative textures, blends alpha and simulat
   await writeFile(join(folder, '配件.pmx'), makePmx('missing.png', false));
   await writeFile(join(folder, 'tex', '色.PNG'), await greenTexture(page));
   await writeFile(join(folder, '色.PNG'), 'wrong path');
-  await page.getByRole('button', { name: '网格' }).click();
-  await page.getByRole('button', { name: '导入' }).click();
+  await hideGrid(page);
+  await page.getByRole('button', { name: '导入模型' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: '选择文件夹' }).click();
   await (await chooser).setFiles(folder);
@@ -65,8 +71,11 @@ test('offline folder import resolves relative textures, blends alpha and simulat
   expect(left[1]).toBeGreaterThan(100);
   // The second panel falls out of view. Reinitialization brings it back for a frame.
   await expect.poll(async () => (await samplePanels(page)).right[3]).toBe(0);
+  await page.getByRole('button', { name: '取景复位' }).click();
+  expect((await samplePanels(page)).right[3]).toBe(0);
+  await page.getByRole('button', { name: '模型', exact: true }).click();
   const red = await page
-    .getByRole('button', { name: '复位' })
+    .getByRole('button', { name: '重置物理' })
     .evaluate(async (button: HTMLButtonElement) => {
       button.click();
       await new Promise(requestAnimationFrame);
@@ -78,7 +87,8 @@ test('offline folder import resolves relative textures, blends alpha and simulat
   expect(red).toBeGreaterThan(100);
   await expect.poll(async () => (await samplePanels(page)).right[3]).toBe(0);
   await page.getByRole('button', { name: '模型' }).click();
-  await page.getByRole('button', { name: '返回初始场景' }).click();
+  await page.getByRole('button', { name: '关闭模型' }).click();
+  await page.getByRole('button', { name: '预览初始场景' }).click();
   await expect(page.getByText('初始场景', { exact: true })).toBeVisible();
 });
 
@@ -90,7 +100,7 @@ test('missing textures stay local and invalid replacements leave the active mode
     if (request.url().includes('not-selected.png')) requests.push(request.url());
   });
   await page.goto('/');
-  await page.getByRole('button', { name: '导入' }).click();
+  await page.getByRole('button', { name: '导入模型' }).click();
   const input = page.getByLabel('PMX 和贴图');
   const name = 'panels.pmx';
   const mimeType = 'application/octet-stream';
@@ -127,7 +137,7 @@ test('a failed WASM download can be retried without a reload or a new file', asy
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: '导入' }).click();
+  await page.getByRole('button', { name: '导入模型' }).click();
   const input = page.getByLabel('PMX 和贴图');
   const file = { name: 'retry.pmx', mimeType: 'application/octet-stream', buffer: makePmx('') };
   await input.setInputFiles(file);
@@ -141,12 +151,13 @@ test('the compact landscape toolbar stays clear of the wordmark and opens the pi
 }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await page.goto('/');
+  await page.getByRole('button', { name: '预览初始场景' }).click();
   const tools = page.getByRole('group', { name: '视图控制' });
   await expect(tools).toBeVisible();
   const box = (await tools.boundingBox())!;
   const logo = (await page.getByRole('img', { name: 'MMDoki' }).boundingBox())!;
-  expect(box.x + box.width).toBeLessThan(logo.x);
-  await page.getByRole('button', { name: '导入' }).click();
+  expect(logo.x + logo.width).toBeLessThan(box.x);
+  await page.getByRole('button', { name: '导入模型' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: '选择文件', exact: true }).click();
   await (
@@ -154,7 +165,7 @@ test('the compact landscape toolbar stays clear of the wordmark and opens the pi
   ).setFiles({ name: 'readme.txt', mimeType: 'text/plain', buffer: Buffer.alloc(0) });
   await expect(page.getByRole('alert')).toContainText('未找到 PMX');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: '导入' })).toBeFocused();
+  await expect(page.getByRole('button', { name: '导入模型' })).toBeFocused();
 });
 
 test('offline ZIP picker opens a nested model with its own relative textures', async ({
@@ -182,8 +193,8 @@ test('offline ZIP picker opens a nested model with its own relative textures', a
     '日本語/tex/色.png': Buffer.from('different package'),
     '根目录.pmx': makePmx('missing.png'),
   });
-  await page.getByRole('button', { name: '网格' }).click();
-  await page.getByRole('button', { name: '导入' }).click();
+  await hideGrid(page);
+  await page.getByRole('button', { name: '导入模型' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: '选择 ZIP' }).click();
   await (await chooser).setFiles({ name: '合集.zip', mimeType: 'application/zip', buffer: outer });
@@ -207,7 +218,7 @@ test('ZIP errors preserve the scene, then a single valid PMX opens automatically
   const zip = page.getByLabel('ZIP 模型包');
   const mimeType = 'application/zip';
   const name = 'test.zip';
-  await page.getByRole('button', { name: '导入' }).click();
+  await page.getByRole('button', { name: '导入模型' }).click();
   await zip.setInputFiles({
     name,
     mimeType,
@@ -235,7 +246,7 @@ test('ZIP errors preserve the scene, then a single valid PMX opens automatically
 
 test('a legacy ZIP can be relabeled before model selection', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: '导入' }).click();
+  await page.getByRole('button', { name: '导入模型' }).click();
   const buffer = await makeZip(
     { 'legacy.pmx': makePmx('', false) },
     {
@@ -266,8 +277,8 @@ test('material overrides survive motion changes and release to the current Morph
     return [left[3], right[3]];
   };
   await page.goto('/');
-  await button('网格').click();
-  await button('导入').click();
+  await hideGrid(page);
+  await button('导入模型').click();
   await page.getByLabel('PMX 和贴图').setInputFiles({
     name: 'same.pmx',
     mimeType,
@@ -283,7 +294,7 @@ test('material overrides survive motion changes and release to the current Morph
   await page.keyboard.press('Escape');
   await expect(button('材质')).toBeFocused();
 
-  await button('骨骼').click();
+  await button('动作').click();
   const motion = page.getByLabel('VMD 动作');
   const timeline = page.getByLabel('动作帧');
   await motion.setInputFiles({ name: 'move.vmd', mimeType, buffer: makeVmd('bone0') });
@@ -294,31 +305,33 @@ test('material overrides survive motion changes and release to the current Morph
   await motion.setInputFiles({ name: 'fade.vmd', mimeType, buffer: makeFadeVmd() });
   await expect(timeline).toHaveAttribute('title', 'fade.vmd');
   await expect.poll(alpha).toEqual([255, 0]);
-  await button('完成').click();
+  await button('鉴赏').click();
   await button('材质').click();
+  await expect(button('已隐藏 1')).toHaveAttribute('aria-pressed', 'true');
+  await button('已隐藏 1').click();
   await button('恢复 2 配件').click();
   await expect.poll(alpha).toEqual([255, 128]);
 
   await button('隐藏 1 配件').click();
   await button('隐藏 2 配件').click();
   await button('完成').click();
-  await button('骨骼').click();
+  await button('动作').click();
   await timeline.fill('60');
-  await button('完成').click();
+  await button('鉴赏').click();
   await button('材质').click();
   await button('全部恢复').click();
   await expect.poll(alpha).toEqual([0, 0]);
   await button('隐藏 2 配件').click();
   await button('完成').click();
-  await button('骨骼').click();
+  await button('动作').click();
   await timeline.press('End');
   await expect.poll(alpha).toEqual([255, 0]);
-  await button('完成').click();
+  await button('鉴赏').click();
   await button('材质').click();
   await button('恢复 2 配件').click();
   await expect.poll(alpha).toEqual([255, 0]);
   await button('完成').click();
-  await button('骨骼').click();
+  await button('动作').click();
   await button('卸载动作').click();
   await expect.poll(alpha).toEqual([255, 255]);
 });
@@ -334,8 +347,8 @@ test('material search and single-material overrides stay scoped to the loaded mo
     buffer: makePmx('', false, false, ['Ribbon']),
   };
   await page.goto('/');
-  await button('网格').click();
-  await button('导入').click();
+  await hideGrid(page);
+  await button('导入模型').click();
   const input = page.getByLabel('PMX 和贴图');
   await input.setInputFiles(model);
   await expect(button('模型')).toBeInViewport({ ratio: 1 });
@@ -348,7 +361,7 @@ test('material search and single-material overrides stay scoped to the loaded mo
   await button('隐藏 1 Ribbon').click();
   await expect.poll(async () => (await samplePanels(page)).left[3]).toBe(0);
   await button('完成').click();
-  await button('复位').click();
+  await button('取景复位').click();
   await button('模型').click();
   await input.setInputFiles({ ...model, buffer: Buffer.from('damaged') });
   await expect(page.getByRole('alert')).toContainText('导入失败');

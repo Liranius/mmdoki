@@ -23,9 +23,9 @@ MMDoki 是面向手机和平板的免费开源 MMD 查看、编辑及交互工�
 
 ## 当前进度
 
-截至 2026-12-14，P1-00 已有可直接打开的[离线交互原型](design/prototype/index.html)。可用两套示例造型试用入库、换模、重开、骨骼手柄和时间轴，详见[试用步骤与验证记录](design/prototype/README.md)。[静态评审页](design/phone-portrait/index.html#tablet-landscape)保留七个页面的明暗主题和手机、平板横竖屏对照。
+截至 2026-12-15，P1-00 已有可直接打开的[离线交互原型](design/prototype/index.html)。可用两套示例造型试用入库、换模、重开、骨骼手柄和时间轴，详见[试用步骤与验证记录](design/prototype/README.md)。[静态评审页](design/phone-portrait/index.html#tablet-landscape)保留七个页面的明暗主题和手机、平板横竖屏对照。
 
-原型评审后再实现通用应用框架，接入 P0 的导入、渲染与编辑能力并用真实模型验证。P1-00 验收后再开发本地模型库。第零阶段的真机验证可并行进行。
+应用框架现已接入本地导入、四个工作区、专注模式和设置。真实模型取景与安卓交互的复测范围、结果和遗留项见 [P1-00 应用验收记录](research/p1-00.md)。本地模型库仍在 P1-00 验收后开发。
 
 [P0-01](engineering.md#p0-01-本地模型验证) 已在桌面 Chromium 验证本地 PMX、相对贴图、透明材质和单线程 WASM 物理。[P0-02](engineering.md#p0-02-zip-导入验证) 已验证 ZIP 直接导入、嵌套包、多模型选择及中日文文件名。生产版完成首次缓存后，断网重开也能导入模型。使用方法见[打开本地模型](../README.md#打开本地模型)。
 

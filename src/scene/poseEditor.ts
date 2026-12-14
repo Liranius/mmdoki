@@ -120,6 +120,10 @@ export function createPoseEditor(
         { signal },
       );
     },
+    observePlayback(update: () => void) {
+      const observer = scene.onAfterRenderObservable.add(update);
+      return () => observer.remove();
+    },
     follow(selected: () => number, render: (x: number, y: number, visible: boolean) => void) {
       const observer = scene.onAfterRenderObservable.add(() => {
         const { x, y, z } = project(selected());
