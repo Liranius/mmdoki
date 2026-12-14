@@ -1,6 +1,11 @@
 // A PMX 2.0 scene built in memory: a textured panel and a red panel bound
 // to a dynamic sphere. Each panel uses one BDEF1 bone and its own material.
-export function makePmx(texturePath: string, physics = true, chain = false) {
+export function makePmx(
+  texturePath: string,
+  physics = true,
+  chain = false,
+  materials: [string] | [string, string] = ['panel0', 'panel1'],
+) {
   const bytes: number[] = [];
   function write(...values: number[]) {
     bytes.push(...values);
@@ -47,9 +52,9 @@ export function makePmx(texturePath: string, physics = true, chain = false) {
   write(0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7);
   int(1);
   text(texturePath);
-  int(2);
-  for (const panel of [0, 1]) {
-    text('panel' + panel);
+  int(materials.length);
+  for (const [panel, name] of materials.entries()) {
+    text(name);
     text('');
     floats(1, 1 - panel, 1 - panel, 1); // diffuse RGBA
     floats(0, 0, 0, 1, 0, 0, 0); // specular, shininess, ambient
@@ -57,7 +62,7 @@ export function makePmx(texturePath: string, physics = true, chain = false) {
     floats(0, 0, 0, 1, 0);
     write(panel === 0 ? 0 : -1, -1, 0, 1, 0); // texture, sphere, shared toon
     text('');
-    int(6);
+    int(12 / materials.length);
   }
   const names = chain
     ? [
@@ -103,7 +108,14 @@ export function makePmx(texturePath: string, physics = true, chain = false) {
       write(2, 0);
     }
   }
-  int(0); // morphs
+  int(1);
+  text('fade');
+  text('');
+  write(4, 8); // other panel, material morph
+  int(1);
+  write(materials.length - 1, 1); // additive, last material
+  floats(0, 0, 0, -1);
+  floats(...Array<number>(24).fill(0));
   int(0); // display frames
   int(physics ? 1 : 0);
   if (physics) {

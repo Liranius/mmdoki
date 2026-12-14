@@ -1,5 +1,12 @@
-.tools:where(:has(.pose-button)) > button {
-  width: clamp(44px, calc((100vw - 52px) / 6), 72px);
+.tools:where(:has(.material-button)) > button {
+  width: clamp(44px, calc((100vw - 52px) / 7), 72px);
+}
+
+@media (width <= 355px) {
+  .tools:has(.material-button) {
+    gap: 0;
+    padding: 4px;
+  }
 }
 
 .editing {
@@ -59,7 +66,7 @@
   background: #375dd1;
 }
 
-.pose-panel {
+.editor-panel {
   position: absolute;
   bottom: env(safe-area-inset-bottom);
   left: 50%;
@@ -80,12 +87,12 @@
   overscroll-behavior: contain;
 }
 
-.pose-panel h2 {
+.editor-panel h2 {
   font-size: 17px;
   margin-right: auto;
 }
 
-.pose-row,
+.editor-row,
 .segments,
 .number-field {
   display: flex;
@@ -93,25 +100,25 @@
   gap: 4px;
 }
 
-.pose-row {
+.editor-row {
   justify-content: space-between;
 }
 
-.pose-row button {
+.editor-row button {
   color: #5232b6;
   padding: 0 10px;
   flex: none;
 }
 
-.pose-row .finish {
+.editor-row .finish {
   background: linear-gradient(120deg, #7643da, #435bd3);
   color: white;
   border-radius: 99px;
   min-width: 62px;
 }
 
-.pose-row select,
-.pose-row input {
+.editor-row select,
+.editor-row input {
   box-sizing: border-box;
   height: 44px;
   min-width: 0;
@@ -122,7 +129,7 @@
   margin: 0;
 }
 
-.pose-row select,
+.editor-row select,
 .number-field {
   padding: 0 10px;
   border-radius: 14px;
@@ -145,7 +152,7 @@
 
 .segments,
 .actions button,
-.pose-row .mode {
+.editor-row .mode {
   border-radius: 14px;
   background: #f3effd;
 }
@@ -154,7 +161,7 @@
   flex: 1;
 }
 
-.pose-row button:disabled {
+.editor-row button:disabled {
   color: #77718c;
   cursor: default;
 }
@@ -165,7 +172,7 @@
 }
 
 .pose-note,
-.pose-panel [role='alert'] {
+.editor-panel [role='alert'] {
   font-size: 12px;
   font-weight: 500;
   color: #645b80;
@@ -173,7 +180,7 @@
   line-height: 18px;
 }
 
-.pose-panel [role='alert'] {
+.editor-panel [role='alert'] {
   color: #b82338;
 }
 
@@ -184,11 +191,11 @@
 }
 
 @media (width <= 355px), (height <= 560px) {
-  .pose-row button {
+  .editor-row button {
     padding-inline: 6px;
   }
 
-  .pose-panel {
+  .editor-panel {
     padding-inline: 10px;
     gap: 3px;
   }
@@ -209,7 +216,7 @@
     right: calc(var(--panel-width) + 12px + env(safe-area-inset-right));
   }
 
-  .pose-panel {
+  .editor-panel {
     inset: 50% max(8px, env(safe-area-inset-right)) auto auto;
     width: calc(var(--panel-width) - 8px);
     transform: translateY(-50%);
@@ -219,13 +226,13 @@
 }
 
 @media (height <= 560px) and (orientation: landscape) {
-  .tools:has(.pose-button) > button {
+  .tools:has(.material-button) > button {
     width: 48px;
   }
 }
 
 @media (height <= 340px) and (orientation: landscape) {
-  .pose-panel {
+  .editor-panel {
     gap: 1px;
     padding-block: 6px;
   }

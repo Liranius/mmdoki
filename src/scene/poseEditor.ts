@@ -44,9 +44,12 @@ export function createPoseEditor(
       signal.throwIfAborted();
       const names = new Set(pose.joints.map((joint) => joint.name));
       if (
-        ![...motion.boneTracks, ...motion.movableBoneTracks].some((track) => names.has(track.name))
+        ![...motion.boneTracks, ...motion.movableBoneTracks].some((track) =>
+          names.has(track.name),
+        ) &&
+        !motion.morphTracks.some((track) => pose.hasMorph(track.name))
       ) {
-        throw new Error('No matching bones');
+        throw new Error('No matching bones or morphs');
       }
       pose.setMotion(motion);
       motionName = file.name;

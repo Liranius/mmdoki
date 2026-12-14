@@ -186,7 +186,7 @@ async function loadMotion(event: Event) {
     motionName.value = editor.motionName;
     sync();
   } catch {
-    if (!selection.signal.aborted) error.value = '未载入动作，请选择与当前骨骼匹配的 VMD。';
+    if (!selection.signal.aborted) error.value = '未载入动作，请选择与模型骨骼或变形匹配的 VMD。';
   } finally {
     busy.value = false;
   }
@@ -225,8 +225,8 @@ function removeMotion() {
   >
     <span></span>
   </div>
-  <section class="pose-panel" aria-label="骨骼编辑" @keydown.esc.stop="emit('close')">
-    <div class="pose-row">
+  <section class="editor-panel" aria-label="骨骼编辑" @keydown.esc.stop="emit('close')">
+    <div class="editor-row">
       <h2>骨骼编辑</h2>
       <button
         :disabled="!canUndo"
@@ -248,7 +248,7 @@ function removeMotion() {
       </button>
       <button class="finish" @click="emit('close')">完成</button>
     </div>
-    <div class="pose-row">
+    <div class="editor-row">
       <select
         ref="selector"
         aria-label="选择骨骼"
@@ -269,12 +269,12 @@ function removeMotion() {
         {{ ik ? '转为 FK' : '转为 IK' }}
       </button>
     </div>
-    <div v-if="driven" class="pose-row">
+    <div v-if="driven" class="editor-row">
       <button class="mode" @click="selectJoint(joint.controller!)">调整手腕目标</button>
       <span>转为 FK 后可单独旋转</span>
     </div>
     <template v-else>
-      <div class="pose-row">
+      <div class="editor-row">
         <div class="segments" role="group" aria-label="调整类型">
           <button
             :aria-pressed="!moving"
@@ -308,7 +308,7 @@ function removeMotion() {
           </button>
         </div>
       </div>
-      <div class="pose-row">
+      <div class="editor-row">
         <input
           type="range"
           aria-label="调整幅度"
@@ -322,7 +322,9 @@ function removeMotion() {
           @input="setValue(($event.target as HTMLInputElement).valueAsNumber, sliderGesture)"
         />
         <label class="number-field">
+          <!-- Frame updates must preserve unfinished input until change commits it. -->
           <input
+            v-memo="[value, range, step]"
             type="number"
             aria-label="调整数值"
             :min="-range"
@@ -335,7 +337,7 @@ function removeMotion() {
         </label>
       </div>
     </template>
-    <div class="pose-row actions">
+    <div class="editor-row actions">
       <button @click="save">暂存姿势</button>
       <button :disabled="saved?.modelKey !== editor.modelKey" @click="restore">恢复姿势</button>
       <button :disabled="busy" @click="picker?.click()">
@@ -350,7 +352,7 @@ function removeMotion() {
         @change="loadMotion"
       />
     </div>
-    <div v-if="motionName" class="pose-row">
+    <div v-if="motionName" class="editor-row">
       <button :disabled="!pose.duration" @click="pose.togglePlayback()">
         {{ playing ? '暂停' : '播放' }}
       </button>

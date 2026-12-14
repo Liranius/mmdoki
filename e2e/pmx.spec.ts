@@ -6,6 +6,7 @@ import { expect, type Page } from '@playwright/test';
 import { makeZip } from '../tests/zipFixture';
 import { test } from './browser';
 import { makePmx } from './pmxFixture';
+import { makeFadeVmd, makeVmd } from './vmdFixture';
 
 async function greenTexture(page: Page) {
   const url = await page.evaluate(() => {
@@ -253,4 +254,111 @@ test('a legacy ZIP can be relabeled before model selection', async ({ page }) =>
   await encoding.selectOption('shift_jis');
   await model.click();
   await expect(page.getByTitle('モデル.pmx')).toBeVisible();
+});
+
+test('material overrides survive motion changes and release to the current Morph and visibility', async ({
+  page,
+}) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const mimeType = 'application/octet-stream';
+  const alpha = async () => {
+    const { left, right } = await samplePanels(page);
+    return [left[3], right[3]];
+  };
+  await page.goto('/');
+  await button('网格').click();
+  await button('导入').click();
+  await page.getByLabel('PMX 和贴图').setInputFiles({
+    name: 'same.pmx',
+    mimeType,
+    buffer: makePmx('', false, false, ['配件', '配件']),
+  });
+  await button('材质').click();
+  await expect(button('完成')).toBeFocused();
+  await expect.poll(alpha).toEqual([255, 255]);
+  await button('隐藏 2 配件').click();
+  await expect.poll(alpha).toEqual([255, 0]);
+  await button('已隐藏 1').click();
+  await expect(page.getByRole('listitem')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(button('材质')).toBeFocused();
+
+  await button('骨骼').click();
+  const motion = page.getByLabel('VMD 动作');
+  const timeline = page.getByLabel('动作帧');
+  await motion.setInputFiles({ name: 'move.vmd', mimeType, buffer: makeVmd('bone0') });
+  await expect(timeline).toHaveAttribute('title', 'move.vmd');
+  await button('播放').click();
+  await expect.poll(async () => Number(await timeline.inputValue())).toBeGreaterThan(1);
+  await expect.poll(async () => (await alpha())[1]).toBe(0);
+  await motion.setInputFiles({ name: 'fade.vmd', mimeType, buffer: makeFadeVmd() });
+  await expect(timeline).toHaveAttribute('title', 'fade.vmd');
+  await expect.poll(alpha).toEqual([255, 0]);
+  await button('完成').click();
+  await button('材质').click();
+  await button('恢复 2 配件').click();
+  await expect.poll(alpha).toEqual([255, 128]);
+
+  await button('隐藏 1 配件').click();
+  await button('隐藏 2 配件').click();
+  await button('完成').click();
+  await button('骨骼').click();
+  await timeline.fill('60');
+  await button('完成').click();
+  await button('材质').click();
+  await button('全部恢复').click();
+  await expect.poll(alpha).toEqual([0, 0]);
+  await button('隐藏 2 配件').click();
+  await button('完成').click();
+  await button('骨骼').click();
+  await timeline.press('End');
+  await expect.poll(alpha).toEqual([255, 0]);
+  await button('完成').click();
+  await button('材质').click();
+  await button('恢复 2 配件').click();
+  await expect.poll(alpha).toEqual([255, 0]);
+  await button('完成').click();
+  await button('骨骼').click();
+  await button('卸载动作').click();
+  await expect.poll(alpha).toEqual([255, 255]);
+});
+
+test('material search and single-material overrides stay scoped to the loaded model', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 650 });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const model = {
+    name: 'one.pmx',
+    mimeType: 'application/octet-stream',
+    buffer: makePmx('', false, false, ['Ribbon']),
+  };
+  await page.goto('/');
+  await button('网格').click();
+  await button('导入').click();
+  const input = page.getByLabel('PMX 和贴图');
+  await input.setInputFiles(model);
+  await expect(button('模型')).toBeInViewport({ ratio: 1 });
+  await expect(button('自转')).toBeInViewport({ ratio: 1 });
+  await button('材质').click();
+  const search = page.getByLabel('搜索材质');
+  await search.fill('袖');
+  await expect(page.getByText('未找到匹配的材质')).toBeVisible();
+  await search.fill('rIB');
+  await button('隐藏 1 Ribbon').click();
+  await expect.poll(async () => (await samplePanels(page)).left[3]).toBe(0);
+  await button('完成').click();
+  await button('复位').click();
+  await button('模型').click();
+  await input.setInputFiles({ ...model, buffer: Buffer.from('damaged') });
+  await expect(page.getByRole('alert')).toContainText('导入失败');
+  await page.keyboard.press('Escape');
+  await button('材质').click();
+  await expect(button('恢复 1 Ribbon')).toBeVisible();
+  await button('完成').click();
+  await button('模型').click();
+  await input.setInputFiles(model);
+  await button('材质').click();
+  await expect(button('全部恢复')).toBeDisabled();
+  await expect.poll(async () => (await samplePanels(page)).left[3]).toBe(255);
 });

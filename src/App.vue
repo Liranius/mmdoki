@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue';
 
+import MaterialPanel from './MaterialPanel.vue';
 import ModelImport from './ModelImport.vue';
 import PosePanel from './PosePanel.vue';
 import type { ModelInfo } from './scene/pmx';
@@ -18,14 +19,16 @@ const wireframe = ref(false);
 const grid = ref(true);
 const viewer = shallowRef<ReturnType<typeof mountViewer>>();
 const model = shallowRef<ModelInfo>();
-const editing = ref(false);
+const editing = ref<'pose' | 'materials'>();
 const savedPose = shallowRef<SavedPose>();
 const poseButton = useTemplateRef('poseButton');
+const materialButton = useTemplateRef('materialButton');
 
 async function closeEditor() {
-  editing.value = false;
+  const trigger = editing.value === 'materials' ? materialButton : poseButton;
+  editing.value = undefined;
   await nextTick();
-  poseButton.value?.focus();
+  trigger.value?.focus();
 }
 
 async function start() {
@@ -78,8 +81,13 @@ onUnmounted(() => viewer.value?.dispose());
       <p>场景加载失败，请检查浏览器是否支持 WebGL。</p>
       <button class="action" @click="start">重新加载</button>
     </div>
+    <MaterialPanel
+      v-else-if="editing === 'materials' && model"
+      :materials="model.materials"
+      @close="closeEditor"
+    />
     <PosePanel
-      v-else-if="editing && model"
+      v-else-if="editing === 'pose' && model"
       v-model="savedPose"
       :editor="model.editor"
       @close="closeEditor"
@@ -142,10 +150,9 @@ onUnmounted(() => viewer.value?.dispose());
         <button
           v-if="model?.editor.pose.joints.length"
           ref="poseButton"
-          class="pose-button"
           @click="
             stopRotation();
-            editing = true;
+            editing = 'pose';
           "
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -153,6 +160,20 @@ onUnmounted(() => viewer.value?.dispose());
             <path d="M4 9l8 2 8-2m-8 2v4m-5 6 5-6 5 6" />
           </svg>
           骨骼
+        </button>
+        <button
+          v-if="model"
+          ref="materialButton"
+          class="material-button"
+          @click="
+            stopRotation();
+            editing = 'materials';
+          "
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />
+          </svg>
+          材质
         </button>
         <ModelImport v-model="model" :viewer="viewer" @update:model-value="stopRotation" />
       </div>
@@ -167,6 +188,9 @@ onUnmounted(() => viewer.value?.dispose());
       <p>
         点击「导入」选择 ZIP、模型文件夹或 PMX
         和贴图。文件名乱码时可切换编码。打开「模型」可检查未加载的贴图、换模型或返回初始场景。
+      </p>
+      <p v-if="model">
+        在「材质」中按名称查找并隐藏配件。更换动作会保留隐藏设置，恢复后按当前帧显示。更换模型会清空设置。
       </p>
       <p v-if="model">
         打开「骨骼」选择关节。左右拖动圆形手柄旋转，拖动菱形手柄移动。清除调整可恢复原动作。暂存仅保留本页最近一次调整，刷新后清除。

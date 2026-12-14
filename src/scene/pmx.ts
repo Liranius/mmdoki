@@ -23,6 +23,7 @@ export interface ModelInfo {
   rigidBodies: number;
   missing: string[];
   editor: PoseEditor;
+  materials: { readonly name: string; hidden: boolean }[];
 }
 
 async function initializeWasm() {
@@ -66,7 +67,15 @@ export async function loadPmx(scene: Scene, file: ModelFile, files: readonly Mod
   const bytes = await file.arrayBuffer();
   const result = await ImportMeshAsync(new Uint8Array(bytes), scene, {
     pluginExtension: '.pmx',
-    pluginOptions: { mmdmodel: { materialBuilder, boundingBoxMargin: 0 } },
+    pluginOptions: {
+      // Keep one child mesh per PMX material, even on single-material models.
+      mmdmodel: {
+        materialBuilder,
+        boundingBoxMargin: 0,
+        optimizeSubmeshes: true,
+        optimizeSingleMaterialModel: false,
+      },
+    },
   });
   const root = result.meshes[0];
   if (!(root instanceof Mesh) || !MmdMesh.isMmdSkinnedMesh(root)) {
@@ -98,6 +107,17 @@ export async function loadPmx(scene: Scene, file: ModelFile, files: readonly Mod
     name: file.name,
     rigidBodies: model.rigidBodyStates.length,
     missing: [...missing],
+    // VMD controls visibility and Morph controls alpha/isVisible. Keep those
+    // channels live while the user excludes a mesh from rendering.
+    materials: meshes.map((mesh, index) => ({
+      name: materials[index]!.name.trim() || '未命名材质',
+      get hidden() {
+        return !mesh.isEnabled(false);
+      },
+      set hidden(value: boolean) {
+        mesh.setEnabled(!value);
+      },
+    })),
   };
   return { bounds, materials, info, resetPhysics };
 }

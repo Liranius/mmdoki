@@ -281,6 +281,7 @@ export function createPoseLayer(
 
   return {
     joints,
+    hasMorph: (name: string) => model.morph.getMorphIndices(name) !== undefined,
     point,
     offset,
     position,

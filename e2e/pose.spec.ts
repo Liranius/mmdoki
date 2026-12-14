@@ -96,7 +96,16 @@ test('offline VMD playback, paused edits, failure recovery and returning to the 
   await button('播放').click();
   const timeline = page.getByLabel('动作帧');
   await expect.poll(async () => Number(await timeline.inputValue())).toBeGreaterThan(1);
+  const number = page.getByLabel('调整数值');
+  await number.fill('0.75');
+  const start = Number(await timeline.inputValue());
+  await expect.poll(async () => Number(await timeline.inputValue())).toBeGreaterThan(start);
+  await expect(number).toHaveValue('0.75');
+  await number.press('Enter');
   await button('暂停').click();
+  await expect(number).toHaveValue('0.75');
+  await button('撤销').click();
+  await expect(number).toHaveValue('0');
   await timeline.press('Home');
   const x = async () => (await center()).x;
   const canvas = (await page.locator('canvas').boundingBox())!;
