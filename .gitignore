@@ -46,6 +46,9 @@ playwright-report/
 .env
 .nx/
 
+# Basic Memory session snapshots can contain machine-local paths.
+/docs/knowledge/codex/checkpoints/
+
 # Local test assets and model packages
 /local-assets/
 *.pmx
