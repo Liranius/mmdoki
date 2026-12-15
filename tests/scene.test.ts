@@ -15,7 +15,7 @@ test('recreating a preview scene keeps one binary PMX loader and releases the me
       scene.dispose();
       expect(gem.isDisposed()).toBe(true);
       expect(grid.isDisposed()).toBe(true);
-      expect(engine.scenes).toHaveLength(1);
+      expect(engine.scenes).toHaveLength(0);
     }
     const loaders = GetRegisteredSceneLoaderPluginMetadata().filter(({ name }) => name === 'pmx');
     expect(loaders).toHaveLength(1);
