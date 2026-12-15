@@ -4,7 +4,7 @@
 
 2026-12-13 使用 `engineering-standards` 1.0.0 复核。初始化前的提交为 `35dc2916`，首次完整工程提交为 `cbfcd3b0`。适用范围是仓库根目录的单包 Vue 应用、开发工具和 GitHub Actions。
 
-应用由 Vue 3.5.43、TypeScript 6.0.3、Vite 8.3.0 构建，固定 Node.js 24.21.0 和 pnpm 12.4.2。引擎沿用 [P0-03](research/p0-03.md) 的 @babylonjs/core 9.18.0 和官方 babylon-mmd 1.3.0。
+应用由 Vue 3.5.43、TypeScript 6.0.3、Vite 8.3.8 构建，固定 Node.js 24.21.0 和 pnpm 12.4.2。引擎沿用 [P0-03](research/p0-03.md) 的 @babylonjs/core 9.18.0 和官方 babylon-mmd 1.3.0。
 
 ## 工程选择
 
@@ -31,16 +31,21 @@
 
 ### 远端验收清单
 
-以下是首次推送后由维护者核实的目标。当前仅完成本地工作流脚本验证。
+2026-12-15，公开仓库 [Liranius/mmdoki](https://github.com/Liranius/mmdoki) 首次合入工程代码。推送前用 Gitleaks 8.30.1 扫描 `main` 可达的 16 个提交，另查历史文件、路径、提交消息和作者信息。未发现需要改写的敏感信息。原有 19 个工作区改动和本地知识快照均未发布。
 
-| 范围            | 平台验收条件                                                                               | 状态   |
-| --------------- | ------------------------------------------------------------------------------------------ | ------ |
-| GitHub Actions  | 用测试 PR 验证非法中间提交、非法合并消息和失败用例会阻止合并，修复后最新提交通过           | 待验证 |
-| `main` 分支保护 | 核对 PR 审查、必需检查 `Quality`、分支更新和绕过权限。确认跳过、取消、过期结果不能用于合并 | 待验证 |
-| 依赖治理        | 核实依赖图识别 pnpm 锁文件、依赖漏洞告警已启用                                             | 待验证 |
-| 秘密保护        | 核实秘密扫描和推送保护的适用范围与启用状态                                                 | 待验证 |
+- **正式合并**。[PR #1](https://github.com/Liranius/mmdoki/pull/1) 的 [Quality](https://github.com/Liranius/mmdoki/actions/runs/49540004839) 通过后，使用合并提交 `dbcad74b` 保留 15 个原始提交标识。合并结果与 `2eea512a` 的文件树相同，[主分支 CI](https://github.com/Liranius/mmdoki/actions/runs/49542426969) 通过。
+- **失败与恢复**。[测试 PR #2](https://github.com/Liranius/mmdoki/pull/2) 的[非法中间合并消息](https://github.com/Liranius/mmdoki/actions/runs/49540229240)、[单元测试失败](https://github.com/Liranius/mmdoki/actions/runs/49541017040)、[跳过必需步骤](https://github.com/Liranius/mmdoki/actions/runs/49541230611)和[取消运行](https://github.com/Liranius/mmdoki/actions/runs/49541738457)均导致 `Quality` 失败，旧提交的成功结果不能放行新提交。[恢复原文件树后通过](https://github.com/Liranius/mmdoki/actions/runs/49541841615)，测试 PR 已关闭，未合入。
+- **分支保护**。通过 [main 保护设置](https://github.com/Liranius/mmdoki/settings/branches)核实必须走 PR，分支须与目标同步，最新的 GitHub Actions `Quality` 必须成功，所有评审对话须解决。当前要求 0 个批准，推送新提交后撤销过期批准。管理员同样受限，禁用强推和删除。
+- **依赖治理**。[依赖图](https://github.com/Liranius/mmdoki/network/dependencies)报告 `pnpm-lock.yaml` 可解析，识别 772 条依赖，同时识别 `package.json` 和 CI 工作流。[Dependabot 告警](https://github.com/Liranius/mmdoki/security/dependabot)已启用。合并后 GitHub 提示 18 条告警，其中高危 2 条、中危 14 条、低危 2 条。当次未升级依赖，未启用自动修复 PR。
+- **秘密保护**。通过[仓库安全设置](https://github.com/Liranius/mmdoki/settings/security_analysis)核实秘密扫描和推送保护已启用。仅检查设置，未推送真实密钥做验证。
 
-逐项补充检查日期、PR 或设置依据。平台不支持或权限受限时记录具体限制、替代措施和复查条件。
+### 2026-12-15 构建与测试工具更新
+
+针对首次合并后的依赖告警，Vite 从 8.3.0 更新到 8.3.8，Vitest 和随附的 `@vitest/mocker` 从 4.1.11 更新到 4.1.12。应用直接运行依赖不变。
+
+上游工具仍声明较早的主版本。在 [pnpm 配置](../pnpm-workspace.yaml)中仅对 Workbox Build 和 js-beautify 指定 `glob` 14.0.9，对 EditorConfig、ESLint 和 filelist 指定 `minimatch` 11.0.13。维护者升级这些工具时逐条检查其依赖范围，原生支持修复版本后移除对应覆盖，重新生成锁文件并验证冻结安装、文件匹配、静态检查和离线加载。合入后复查 [Dependabot](https://github.com/Liranius/mmdoki/security/dependabot) 的处理结果。
+
+基于 `dbcad74b` 的独立工作树，使用 `engineering-standards` 1.1.2 复核。Windows 上 `pnpm install --offline --frozen-lockfile`、`pnpm check` 和 `pnpm test:e2e` 通过，含 54 项单测和 30 项 Chromium 用例。离线重开和资源加载通过，Vite 仍有分块体积提示。
 
 ## 初始化时的本地验证
 
@@ -107,4 +112,3 @@ Windows，本地工作区执行正向检查。故障和测试提交均在独立�
 ## 待验证
 
 - 3D 场景与 PMX 运行时分开动态导入。场景模块约 908 kB，仍有 Vite 体积提示。单线程物理 WASM 约 546 kB，已纳入生产版离线缓存。首屏开销与移动设备内存仍待实测。
-- 知识工具在独立 Codex 会话中的自动加载和连续维护流程见[项目知识复核记录](project-knowledge.md#复核记录)。
