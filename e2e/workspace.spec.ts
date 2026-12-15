@@ -55,6 +55,7 @@ test('focus, folding and rotation preserve the selection, overrides and camera',
   await expect(page.getByRole('button')).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(button('姿势')).toHaveAttribute('aria-current', 'page');
+  await expect(button('进入专注')).toBeFocused();
   await expect.poll(at).toBeCloseTo(x, 0);
   await button('舞台').tap();
   await button('蜜桃夕照').tap();
@@ -75,6 +76,115 @@ test('focus, folding and rotation preserve the selection, overrides and camera',
   await expect(button('网格')).toHaveAttribute('aria-pressed', 'false');
   await expect(button('蜜桃夕照')).toHaveAttribute('aria-pressed', 'true');
   await expect(button('切换浅色')).toBeVisible();
+});
+
+test('Back unwinds focus, tools and scene without replaying workspace switches', async ({
+  page,
+}) => {
+  const previous = 'data:text/html,previous';
+  await page.goto(previous);
+  const button = await open(page);
+  await button('姿势').tap();
+  const input = page.getByLabel('调整数值');
+  await input.fill('17');
+  await input.press('Enter');
+  await button('动作').tap();
+  await button('鉴赏').tap();
+  await button('材质').tap();
+  await button('进入专注').tap();
+  await page.goBack();
+  await expect(button('进入专注')).toBeFocused();
+  await expect(button('完成')).toBeVisible();
+  await page.goBack();
+  await expect(button('材质')).toBeFocused();
+  await button('姿势').tap();
+  await expect(input).toHaveValue('17');
+  await page.goBack();
+  await expect(button('展开面板')).toBeFocused();
+  await page.goBack();
+  await expect(button('返回舞台')).toBeFocused();
+  await button('返回舞台').tap();
+  await button('展开面板').tap();
+  await expect(input).toHaveValue('17');
+  await button('返回首页').tap();
+  await expect(button('返回舞台')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(previous);
+});
+
+test('Back cancels only the top dialog and keeps unsaved adjustments', async ({ page }) => {
+  const button = await open(page);
+  await button('姿势').tap();
+  const input = page.getByLabel('调整数值');
+  await input.fill('17');
+  await input.press('Enter');
+  await button('模型').tap();
+  await button('关闭模型').tap();
+  await expect(button('继续关闭')).toBeVisible();
+  await page.goBack();
+  await expect(button('继续关闭')).toBeHidden();
+  await expect(button('关闭模型')).toBeVisible();
+  await page.goBack();
+  await expect(button('模型')).toBeFocused();
+  await expect(input).toHaveValue('17');
+  await button('返回首页').tap();
+  await button('设置').tap();
+  await button('操作说明').tap();
+  await page.goBack();
+  await expect(button('关闭操作说明')).toBeHidden();
+  await expect(button('操作说明')).toBeFocused();
+  await page.goBack();
+  await expect(button('设置')).toBeFocused();
+});
+
+test('a panel drag blocks a second joint drag until release or cancellation', async ({ page }) => {
+  const send = await touch(page);
+  const button = await open(page);
+  await button('姿势').tap();
+  await page.getByLabel('选择骨骼').selectOption('8');
+  await button('X').tap();
+  const marker = page.getByRole('slider', { name: '关节手柄' });
+  await expect(marker).toBeVisible();
+  const box = (await marker.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const handle = (await button('收起面板').boundingBox())!;
+  const top = handle.y + 20;
+  const input = page.getByLabel('调整数值');
+  async function dragPanelWithSecondFinger() {
+    await send('touchStart', [180, top]);
+    await send('touchStart', [180, top], [x, y]);
+    await send('touchMove', [180, top + 38], [x - 38, y]);
+  }
+  await dragPanelWithSecondFinger();
+  await send('touchEnd');
+  await button('展开面板').tap();
+  await expect(input).toHaveValue('0');
+  await expect(button('撤销')).toBeDisabled();
+  await dragPanelWithSecondFinger();
+  await send('touchCancel');
+  await expect(input).toBeVisible();
+  await expect(input).toHaveValue('0');
+  await expect(button('撤销')).toBeDisabled();
+
+  // Native sliders also consume touch events independently of pointer handlers.
+  const slider = (await page.getByLabel('调整幅度').boundingBox())!;
+  const sx = slider.x + slider.width / 2;
+  const sy = slider.y + slider.height / 2;
+  await send('touchStart', [x, y]);
+  await send('touchStart', [x, y], [sx + 40, sy]);
+  await send('touchMove', [x, y], [sx + 80, sy]);
+  await expect(input).toHaveValue('0');
+  await send('touchMove', [x + 16, y], [sx + 80, sy]);
+  await send('touchEnd');
+  await expect(input).toHaveValue('16');
+  await button('撤销').tap();
+  await expect(input).toHaveValue('0');
+  await expect(button('撤销')).toBeDisabled();
+  await send('touchStart', [sx, sy]);
+  await send('touchMove', [sx + 40, sy]);
+  await send('touchEnd');
+  await expect(input).not.toHaveValue('0');
 });
 
 test('unsaved pose can cancel a model switch, survive a failed switch or be discarded', async ({

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, watch, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, watch, ref, shallowRef, useTemplateRef } from 'vue';
 
 import AppIcon from './AppIcon.vue';
 import type { Axis, Channel } from './scene/pose';
@@ -37,6 +37,7 @@ const changed = ref(false);
 const message = ref('');
 const marker = useTemplateRef('marker');
 const selector = useTemplateRef('selector');
+defineExpose({ focus: () => selector.value?.focus({ preventScroll: true }) });
 let sliderGesture: symbol | undefined;
 let drag: { pointer: number; move: (event: PointerEvent) => void } | undefined;
 let nextMove: PointerEvent | undefined;
@@ -87,9 +88,6 @@ watch(
     if (!enabled) return;
     sync();
     const selection = new AbortController();
-    void nextTick(() => {
-      if (active) selector.value?.focus({ preventScroll: true });
-    });
     editor.listenForPick((id, time) => {
       if (drag) return;
       selectJoint(id);

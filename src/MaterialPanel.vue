@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, watch, reactive, ref, useTemplateRef } from 'vue';
+import { computed, reactive, ref, useTemplateRef } from 'vue';
 
 import type { ModelInfo } from './scene/pmx';
 
@@ -26,16 +26,7 @@ function restoreAll() {
   done.value?.focus();
 }
 
-watch(
-  () => props.active,
-  (active) => {
-    if (active)
-      void nextTick(() => {
-        if (props.active) done.value?.focus({ preventScroll: true });
-      });
-  },
-  { flush: 'post' },
-);
+defineExpose({ focus: () => done.value?.focus({ preventScroll: true }) });
 </script>
 
 <template>

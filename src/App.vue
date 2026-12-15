@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue';
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue';
 
 import { useAppearance } from './appearance';
 import AppIcon from './AppIcon.vue';
@@ -13,6 +22,7 @@ import type { ModelInfo } from './scene/pmx';
 import type { SavedPose } from './scene/poseEditor';
 import type { mountViewer } from './scene/viewer';
 import ToolPanel from './ToolPanel.vue';
+import { useBackNavigation } from './useBackNavigation';
 import { useGestureOwner } from './useGestureOwner';
 
 import './style.css';
@@ -38,11 +48,13 @@ const workspace = computed(() => !home.value && !focusMode.value);
 const expanded = computed(() => workspace.value && !folded.value);
 const showMaterials = computed(() => area.value === 'view' && materials.value);
 const canvas = useTemplateRef('canvas');
-const pointerDown = useGestureOwner(canvas);
+const { pointerDown, touchStart } = useGestureOwner(canvas);
 const performancePanel = useTemplateRef('performancePanel');
 const settings = useTemplateRef('settings');
 const importer = useTemplateRef('importer');
 const panel = useTemplateRef('panel');
+const materialPanel = useTemplateRef('materialPanel');
+const posePanel = useTemplateRef('posePanel');
 const materialButton = useTemplateRef('materialButton');
 const resume = useTemplateRef('resume');
 const focusButton = useTemplateRef('focusButton');
@@ -54,6 +66,18 @@ const viewer = shallowRef<ReturnType<typeof mountViewer>>();
 const model = shallowRef<ModelInfo>();
 const savedPose = shallowRef<SavedPose>();
 const session = ref(0);
+
+// Focus mode only hides the current tool. Leaving it should return focus to
+// the toggle, without running the initial focus action for that tool again.
+const currentTool = computed(() => {
+  if (home.value || folded.value) return null;
+  if (showMaterials.value) return materialPanel.value;
+  return area.value === 'pose' ? posePanel.value : null;
+});
+watch(currentTool, async () => {
+  await nextTick();
+  if (expanded.value) currentTool.value?.focus();
+});
 
 async function start() {
   status.value = 'loading';
@@ -101,8 +125,7 @@ async function enter() {
   home.value = false;
   viewer.value?.setGrid(grid.value);
   await nextTick();
-  if (area.value !== 'pose' || !model.value?.editor.pose.joints.length || folded.value)
-    focusButton.value?.focus();
+  if (!currentTool.value) focusButton.value?.focus();
 }
 
 function changeModel(next: ModelInfo | undefined) {
@@ -133,23 +156,26 @@ function fold() {
   panel.value?.focus();
 }
 
-function escape(event: KeyboardEvent) {
-  if (event.defaultPrevented || home.value || document.querySelector('dialog[open]')) return;
-  if (focusMode.value) focusMode.value = false;
+async function toggleFocus() {
+  focusMode.value = !focusMode.value;
+  await nextTick();
+  focusButton.value?.focus({ preventScroll: true });
+}
+
+const sceneDepth = computed(() => {
+  if (home.value) return 0;
+  const tools = folded.value ? 0 : showMaterials.value ? 2 : 1;
+  return 1 + tools + Number(focusMode.value);
+});
+useBackNavigation(sceneDepth, () => {
+  if (focusMode.value) void toggleFocus();
   else if (showMaterials.value && !folded.value) void closeMaterials();
   else if (!folded.value) fold();
   else void goHome();
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', onKey);
-  void start();
 });
-function onKey(event: KeyboardEvent) {
-  if (event.key === 'Escape' && !event.repeat) escape(event);
-}
+
+onMounted(start);
 onUnmounted(() => {
-  window.removeEventListener('keydown', onKey);
   viewer.value?.dispose();
 });
 </script>
@@ -159,6 +185,7 @@ onUnmounted(() => {
     :data-stage="home && !model ? 'soda' : background"
     :data-area="area"
     @pointerdown.capture="pointerDown"
+    @touchstart.capture="touchStart"
   >
     <div id="viewport">
       <div v-if="(home && !model) || background !== 'plain'" class="decoration" aria-hidden="true">
@@ -198,7 +225,7 @@ onUnmounted(() => {
           ref="focusButton"
           class="round focus-button"
           :aria-label="focusMode ? '退出专注' : '进入专注'"
-          @click="focusMode = !focusMode"
+          @click="toggleFocus"
         >
           <AppIcon :name="focusMode ? 'collapse' : 'expand'" />
         </button>
@@ -330,12 +357,14 @@ onUnmounted(() => {
       </section>
       <div v-if="model" :key="session">
         <MaterialPanel
+          ref="materialPanel"
           :active="showMaterials && expanded"
           :materials="model.materials"
           @close="closeMaterials"
         />
         <PosePanel
           v-if="model.editor.pose.joints.length"
+          ref="posePanel"
           v-model="savedPose"
           :active="area === 'pose' && expanded"
           :editor="model.editor"
