@@ -89,6 +89,26 @@ afterEach(() => {
 });
 
 describe('repo knowledge binding', () => {
+  it('keeps local checkpoints out of Git without hiding decisions or schemas', () => {
+    const { root } = fixture();
+    cpSync(new URL('../.gitignore', import.meta.url), join(root, '.gitignore'));
+    const files = [
+      'codex/checkpoints/Codex checkpoint - example.md',
+      'codex/checkpoints/nested/session.md',
+      'codex/decisions/policy.md',
+      'schemas/decision.md',
+    ];
+    for (const relative of files) {
+      const path = join(root, 'docs/knowledge', relative);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, '# Example\n');
+    }
+    git(root, ['add', '--', 'docs/knowledge']);
+    expect(
+      git(root, ['ls-files', '-z', '--', 'docs/knowledge']).split('\0').filter(Boolean),
+    ).toEqual(['docs/knowledge/codex/decisions/policy.md', 'docs/knowledge/schemas/decision.md']);
+  });
+
   it('uses the same binding from the worktree root and a nested directory', () => {
     const { root, cache } = fixture();
     const first = binding(root, cache);
