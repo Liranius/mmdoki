@@ -1,6 +1,13 @@
 engineStrict: true
 strictPeerDependencies: true
 saveExact: true
+# Remove each override once the parent accepts the patched release.
+overrides:
+  'workbox-build@7>glob': 14.0.9
+  'js-beautify@2>glob': 14.0.9
+  'editorconfig@3>minimatch': 11.0.13
+  'eslint@10>minimatch': 11.0.13
+  'filelist@1>minimatch': 11.0.13
 allowBuilds:
   esbuild: true
   lefthook: false
