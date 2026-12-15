@@ -72,7 +72,6 @@ jobs:
 
       - name: Unit tests
         id: unit
-        if: ${{ false }}
         run: pnpm run test:unit
 
       - name: Install Chromium
