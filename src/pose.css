@@ -1,0 +1,165 @@
+.joint-marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  top: 0;
+  left: 0;
+  padding: 0;
+  touch-action: none;
+  cursor: ew-resize;
+}
+
+.joint-marker:focus-visible {
+  outline: 3px solid #5034be;
+  outline-offset: 2px;
+}
+
+.joint-marker[hidden] {
+  display: none;
+}
+
+.joint-marker span {
+  width: 16px;
+  height: 16px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #7441de;
+  box-shadow:
+    0 0 0 1px #4c239d,
+    0 2px 10px #392e7666;
+}
+
+.joint-marker.moving {
+  cursor: move;
+}
+
+.joint-marker:where(.moving) span {
+  transform: rotate(45deg);
+  border-radius: 5px;
+  background: #375dd1;
+}
+
+.editor-panel {
+  display: grid;
+  gap: 8px;
+  align-items: center;
+}
+
+.editor-row,
+.segments {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.editor-row > :is(input, select, h2, strong) {
+  flex: 1;
+}
+
+.editor-row button {
+  white-space: nowrap;
+}
+
+.editor-row h2 {
+  font-size: 15px;
+}
+
+.editor-row input[type='range'] {
+  padding: 0;
+  margin: 0;
+}
+
+:where(.editor-row) > .segments {
+  flex: 1 1 auto;
+}
+
+.segments {
+  background: var(--wash);
+  padding: 3px;
+  border-radius: 16px;
+  gap: 0;
+}
+
+.segments button,
+.actions button,
+.editor-row:first-child button {
+  flex: 1;
+}
+
+.actions button:not([aria-pressed='true']),
+.mode,
+.finish {
+  background: var(--wash);
+  color: var(--accent);
+}
+
+.number-field {
+  display: flex;
+  align-items: center;
+  width: 88px;
+}
+
+.number-field input {
+  width: 100%;
+  padding: 5px;
+  text-align: center;
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.pose-note,
+.editor-panel [role='alert'],
+.editor-panel .editor-row > span {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.editor-panel [role='alert'] {
+  color: var(--error);
+}
+
+.material-panel {
+  height: min(45dvh - 68px, 480px);
+  min-height: 215px;
+}
+
+@media (width <= 355px), (height <= 560px) {
+  .editor-row button {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+
+  .editor-panel {
+    gap: 4px;
+  }
+
+  .editor-row {
+    gap: 4px;
+  }
+
+  .actions button {
+    gap: 3px;
+  }
+}
+
+@media (orientation: landscape) {
+  .material-panel {
+    height: min(100dvh - 145px, 480px);
+  }
+}
+
+@media (width >= 700px) and (orientation: portrait) {
+  .editor-panel[aria-label='骨骼编辑'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
+  }
+
+  .pose-note {
+    grid-column: 1 / -1;
+  }
+}

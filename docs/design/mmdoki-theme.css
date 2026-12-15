@@ -1,0 +1,226 @@
+/*
+ * MMDoki · 心动汽水 / Doki Soda
+ * 在应用根节点加 class="mmdoki"。默认跟随系统，data-theme="light" 或 "dark" 可手动指定。
+ * 组件按需用 .mdk- 类。舞台背景与模型光照分离，内联画布应保持透明。
+ * 图标原色用于插画和装饰。小字、图标和实心按钮使用下面定义的语义色。
+ *
+ * 布局建议
+ *   .mdk-stage  模型居中，完整展示时在头顶和鞋底留白。纯色鉴赏时关闭网点和星芒。
+ *   .mdk-sheet  底部工具面板，标题行 58px，三列姿势缩略图，宽度不足时减少列数。
+ *   .mdk-nav    底部四项，图标和文本同时显示。横屏时可改成侧栏。
+ *   图标线宽 2px，常用尺寸 20–22px，触控区最小 44×44px。
+ *
+ * 状态约定
+ *   .mdk-btn 配合 -main、-float、-love 或 -live 修饰类，如 mdk-btn mdk-btn-main。
+ *   .mdk-choice 使用 aria-pressed，选中时配勾号。收藏切换实心爱心及文字。
+ *   .mdk-nav-item 将图标放进 span，文字紧随其后，当前项设置 aria-current="page"。
+ *   金色菱形只作时间轴关键帧，错误采用 --mdk-error 配警告图标和原因说明。
+ *   所有动效只影响控件反馈，保持预览相机、模型和材质原色稳定。
+ */
+.mmdoki {
+  color-scheme: light dark;
+
+  --mdk-grape: #b476ff;
+  --mdk-blue: #527eff;
+  --mdk-mint: #02f6d9;
+  --mdk-pink: #fc4997;
+  --mdk-star: #fec204;
+  --mdk-ink: #100139;
+  --mdk-brand: linear-gradient(143deg, var(--mdk-grape), var(--mdk-blue));
+  --mdk-paper: light-dark(#f6f5ff, #131129);
+  --mdk-panel: light-dark(#fff, #201c3a);
+  --mdk-raised: light-dark(#fff, #332c54);
+  --mdk-quiet: light-dark(#f2effc, #30294d);
+  --mdk-line: light-dark(#e7e2f3, #443d61);
+  --mdk-text: light-dark(#21173f, #f8f6ff);
+  --mdk-muted: light-dark(#696382, #c2bbd9);
+  --mdk-accent: light-dark(#6140ce, #c6b2ff);
+  --mdk-selected: light-dark(#eee9ff, #423460);
+  --mdk-action: linear-gradient(123deg, #7643da, #435bd3);
+  --mdk-on-action: #fff;
+  --mdk-live: light-dark(#00685b, #65f5dd);
+  --mdk-live-soft: light-dark(#ccfbf4, #153e42);
+  --mdk-love: light-dark(#aa1e60, #ff9acf);
+  --mdk-love-soft: light-dark(#ffebf4, #502642);
+  --mdk-error: light-dark(#b82338, #ff9e9e);
+  --mdk-disabled: light-dark(#6d687c, #a59db8);
+  --mdk-disabled-bg: light-dark(#edebf2, #342e47);
+  --mdk-stage:
+    radial-gradient(ellipse at 14% 86%, light-dark(#c5fbf8, #154050), transparent 56%),
+    radial-gradient(ellipse at 96% 83%, light-dark(#ffdbf1, #4c2359), transparent 55%),
+    linear-gradient(147deg, light-dark(#d4c2ff, #302053), light-dark(#c4dfff, #1d2b5c));
+  --mdk-shadow: 0 5px 15px light-dark(#42258419, #07051c47);
+  --mdk-font:
+    ui-rounded, 'SF Pro Rounded', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui,
+    sans-serif;
+  --mdk-heading: 750 18px/1.4 var(--mdk-font);
+  --mdk-body: 450 15px/1.55 var(--mdk-font);
+  --mdk-control: 650 14px/1.35 var(--mdk-font);
+  --mdk-caption: 550 12px/1.45 var(--mdk-font);
+  --mdk-step: 4px;
+  --mdk-gap: 12px;
+  --mdk-inset: 18px;
+  --mdk-hit: 44px;
+  --mdk-radius: 16px;
+  --mdk-sheet-radius: 28px;
+  --mdk-pill: 999px;
+  --mdk-tap: 120ms;
+  --mdk-change: 200ms;
+  --mdk-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  color: var(--mdk-text);
+  background: var(--mdk-paper);
+  font: var(--mdk-body);
+  text-size-adjust: 100%;
+}
+
+.mmdoki[data-theme='light'] {
+  color-scheme: light;
+}
+
+.mmdoki[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+.mmdoki .mdk-stage {
+  background: var(--mdk-stage);
+}
+
+.mmdoki .mdk-sheet {
+  border-radius: var(--mdk-sheet-radius) var(--mdk-sheet-radius) 0 0;
+  padding-inline: var(--mdk-inset);
+  color: var(--mdk-text);
+  background: var(--mdk-panel);
+  box-shadow: 0 -5px 24px light-dark(#4722800f, #08041b33);
+}
+
+.mmdoki .mdk-nav {
+  background: var(--mdk-panel);
+  border-top: 1px solid var(--mdk-line);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.mmdoki .mdk-nav-item {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  min-height: 66px;
+  padding: 7px 0;
+  background: transparent;
+  border: 0;
+  color: var(--mdk-muted);
+  font: var(--mdk-caption);
+}
+
+.mmdoki .mdk-nav-item > span {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 31px;
+  border-radius: var(--mdk-pill);
+}
+
+.mmdoki .mdk-nav-item[aria-current='page'] {
+  color: var(--mdk-accent);
+  font-weight: 750;
+}
+
+.mmdoki .mdk-nav-item[aria-current='page'] > span {
+  background: var(--mdk-action);
+  color: var(--mdk-on-action);
+  box-shadow: 0 3px 7px #6433cd30;
+}
+
+.mmdoki .mdk-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 6px;
+  min-width: var(--mdk-hit);
+  min-height: var(--mdk-hit);
+  padding: 0 16px;
+  font: var(--mdk-control);
+  color: var(--mdk-text);
+  background: var(--mdk-quiet);
+  border: 0;
+  border-radius: var(--mdk-pill);
+  touch-action: manipulation;
+  transition:
+    transform var(--mdk-tap) var(--mdk-out),
+    background-color var(--mdk-change);
+}
+
+.mmdoki .mdk-btn-main {
+  color: var(--mdk-on-action);
+  background: var(--mdk-action);
+  box-shadow: 0 4px 12px #553ccc33;
+}
+
+.mmdoki .mdk-btn-float {
+  padding: 0;
+  width: var(--mdk-hit);
+  height: var(--mdk-hit);
+  background: var(--mdk-raised);
+  box-shadow: var(--mdk-shadow);
+}
+
+.mmdoki .mdk-btn-float[aria-pressed='true'] {
+  background: var(--mdk-accent);
+  color: var(--mdk-panel);
+}
+
+.mmdoki .mdk-btn-love[aria-pressed='true'] {
+  background: var(--mdk-love-soft);
+  color: var(--mdk-love);
+}
+
+.mmdoki .mdk-btn-live[aria-pressed='true'] {
+  background: var(--mdk-mint);
+  color: var(--mdk-ink);
+}
+
+.mmdoki .mdk-btn:disabled {
+  color: var(--mdk-disabled);
+  background: var(--mdk-disabled-bg);
+  box-shadow: none;
+}
+
+.mmdoki .mdk-choice {
+  background: var(--mdk-panel);
+  color: var(--mdk-muted);
+  border-radius: var(--mdk-radius);
+  border: 1px solid var(--mdk-line);
+  transition: transform var(--mdk-tap) var(--mdk-out);
+}
+
+.mmdoki .mdk-choice[aria-pressed='true'] {
+  border-color: var(--mdk-accent);
+  box-shadow: inset 0 0 0 1px var(--mdk-accent);
+  color: var(--mdk-accent);
+  background: var(--mdk-selected);
+}
+
+.mmdoki :is(.mdk-btn, .mdk-choice):enabled:active {
+  transform: scale(0.96);
+}
+
+.mmdoki :is(.mdk-btn, .mdk-choice, .mdk-nav-item):focus-visible {
+  outline: 3px solid var(--mdk-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mmdoki {
+    --mdk-tap: 0ms;
+    --mdk-change: 0ms;
+  }
+
+  .mmdoki :is(.mdk-btn, .mdk-choice):enabled:active {
+    transform: none;
+  }
+}
